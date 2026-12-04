@@ -1,72 +1,54 @@
 <p align="center">
-  <img src="docs/images/noobi-app-icon.png" width="112" alt="Noobi.ai 应用图标">
+  <img src="src/renderer/assets/robi-mark.png" width="96" height="96" alt="Robi AI 应用图标">
 </p>
 
-<h1 align="center">Noobi.ai</h1>
+<h1 align="center">Robi AI</h1>
 
-<p align="center">
-  <strong>把一句游戏创意，变成经过审查、可以游玩的 Web 或 Godot 游戏。</strong><br>
-  基于 Codex App Server 与 Godot 4 的本地优先桌面游戏制作 Agent。
-</p>
+<p align="center"><a href="README.md">English</a> · <a href="#快速开始">快速开始</a> · <a href="#游戏工作台">游戏工作台</a></p>
 
-<p align="center">
-  <a href="https://github.com/Innate-Labs/Noobi.ai/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Innate-Labs/Noobi.ai/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/Innate-Labs/Noobi.ai/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Innate-Labs/Noobi.ai?style=flat"></a>
-  <a href="https://github.com/Innate-Labs/Noobi.ai/forks"><img alt="GitHub forks" src="https://img.shields.io/github/forks/Innate-Labs/Noobi.ai?style=flat"></a>
-  <img alt="平台：macOS" src="https://img.shields.io/badge/platform-macOS-11120f">
-  <img alt="开发者预览版" src="https://img.shields.io/badge/status-developer%20preview-E9A93A">
-</p>
+Robi AI 是一款在 Mac 上用 Codex 或 Antigravity 做游戏的桌面应用。你可以从首页挑一个喜欢的游戏点子，也可以自己写玩法。选好模型后，就能在同一个窗口里制作、试玩、继续改。游戏文件保存在你选的本地文件夹里。
 
-<p align="center">
-  <a href="#快速开始"><strong>从源码运行</strong></a> ·
-  <a href="#fork-并定制"><strong>Fork 并定制</strong></a> ·
-  <a href="docs/ARCHITECTURE.md"><strong>架构文档</strong></a> ·
-  <a href="README.md"><strong>English</strong></a>
-</p>
-
-![Noobi.ai 制作工作台，包含 Agent 管线、可玩预览、素材与工程文件](docs/images/noobi-workbench.png)
-
-Noobi.ai 不让单个 Agent 在一次回合里即兴完成所有工作，而是把 Codex 放进一条有边界的游戏制作循环：只读 Planner 拆解任务，Implementer 在独立工程目录中实现，独立 Reviewer 检查真实结果，宿主再正式构建并自动试玩。审查、构建或体验评测未通过时，会交回同一个 Implementer，最多连续修复三轮。
-
-> **当前状态：** macOS 开发者预览版。项目暂未发布已签名、公证的安装包，请从源码运行。生成结果是你自己工作区里的独立 Web 或 Godot 4 游戏工程。
-
-## 为什么选择 Noobi.ai
-
-| | 你会得到什么 |
-| --- | --- |
-| **从创意到可玩结果** | 输入自然语言创意，由 Agent 判断使用 Web 或 Godot 4，产出真实游戏工程并在应用内本地预览。 |
-| **经过审查的制作循环** | Planner → Implementer → Reviewer → 正式构建 → 自动试玩；失败后最多进行三轮有界修复。 |
-| **自动体验评测** | 隔离的隐藏浏览器会操作主要玩法、记录截图，检查可见画面、动画连续性和运行错误。 |
-| **真实多媒体管线** | 图片、音乐、语音、音效和 3D 可走配置的 Provider、Codex ImageGen、导入素材或程序化回退；失败素材仍以可重试占位留在素材页。 |
-| **工程归用户所有** | 每个游戏都是普通本地项目，可以检查文件、继续用 Codex 修改、提交 Git，或完全脱离 Noobi.ai 使用。 |
-| **为扩展而设计** | 可增加媒体 Provider、Codex Skills、MCP Server、角色提示词、工程模板、Godot 导出目标或全新的工作台 UI。 |
+![Robi AI 首页，冰蓝色横幅下方是「云海滑翔」「深海寻光」「月面快递」三张游戏点子卡片](docs/images/robi-home.png)
 
 ## 快速开始
 
-### 环境要求
-
-- macOS（当前已测试、已配置打包的目标平台）
-- Node.js 22 LTS 与 npm
-- 可用的 ChatGPT/Codex 账户
-- 可用的图片生成路线：已配置图片 Provider 或 Codex ImageGen
-- 只有 Agent 判断需要 Godot 时，才要求 Godot 4 与版本精确匹配的 Web Export Templates
+先在 Mac 上安装 Node.js 22 和 npm 10 或更高版本，再打开「终端」，依次运行下面的命令。
 
 ```bash
-git clone https://github.com/Innate-Labs/Noobi.ai.git
-cd Noobi.ai
+git clone https://github.com/guojunyu12/Robi-AI.git
+cd Robi-AI
 npm ci
 npm run dev
 ```
 
-首次启动后，打开**设置 → Codex 账户**完成登录。Noobi.ai 使用应用私有的 `userData/codex-home`，不会覆盖全局 `~/.codex` 配置。
+### 选择制作游戏的服务
 
-如果应用无法自动找到 Codex，可显式指定二进制：
+打开侧栏的**账户与服务**，登录你想使用的那一项。模型菜单会列出这个账号实际可用的模型。
 
-```bash
-NOOBI_CODEX_BIN=/absolute/path/to/codex npm run dev
-```
+| 服务 | 可以做什么 | 如何连接 |
+| --- | --- | --- |
+| Codex | 制作网页游戏或 Godot 4 游戏 | 打开 **Codex 账户**，点击**登录**。制作游戏需要可用的图像服务，可以使用配置好的图像服务商或 Codex ImageGen。制作 Godot 游戏还需要 Godot 4 和版本匹配的 Web 导出模板。 |
+| Antigravity | 制作能在浏览器里玩的单文件 Canvas 游戏 | 先安装 Antigravity 命令行工具（`agy`）。打开 **Antigravity 账户**，点击**使用 Google 登录**，再到浏览器完成授权。Robi AI 会使用这个工具的登录状态。 |
 
-## 从一句创意到可玩工程
+如果应用提示找不到命令行工具，可以把 `NOOBI_CODEX_BIN` 或 `NOOBI_ANTIGRAVITY_BIN` 设为对应程序的完整路径，再运行 `npm run dev`。
+
+### 做第一个游戏
+
+1. 点一张封面，会看到一段可以修改的玩法说明。也可以点**自己写个点子**，从空白开始。
+2. 写下你希望玩家做什么。比如选「云海滑翔」，把目标改成「驾驶滑翔机穿过云层，找到三名迷路的登山者」。
+3. 选好制作服务和模型，点**开始制作**，再选一个空文件夹保存游戏。
+
+## 游戏工作台
+
+下图是用 Antigravity 做出来的网页游戏《萤火补给站》。点**预览**可以试玩，画面下方能看到制作进度。想换玩法，就在右侧对话框里写下修改要求。点**素材**或**文件**可以查看项目内容，下次打开首页还能继续做这个游戏。
+
+![Robi AI 工作台正在运行《萤火补给站》，游戏下方是制作进度，右侧是与 Antigravity 的制作对话](docs/images/robi-workbench.png)
+
+## 游戏是怎么做出来的
+
+Antigravity 会规划、编写并检查单文件网页游戏。Robi AI 在本机完成构建和自动试玩。已有的游戏如果符合这种单文件格式，也可以继续用 Antigravity 修改。
+
+Codex 会根据点子选用 Web 或 Godot。规划角色负责拆解任务，实现角色在项目文件夹内编写游戏，审查角色检查结果，最后再由本机完成构建和试玩。
 
 ```mermaid
 flowchart LR
@@ -85,16 +67,15 @@ flowchart LR
     Gate -. "外部阻塞" .-> Blocked["Blocked"]
 ```
 
-工作台用 `Brief → Scaffold → GDD → Assets → World → Code → Verify → Complete` 展示制作进度；真正的完成条件由 Reviewer 与宿主证明门禁共同决定。
-
-![Noobi.ai 鸭嘴兽吉祥物编排代码、动画、3D、音频与可玩世界](docs/images/noobi-game-agent-poster.png)
+你可以在制作进度面板里看到游戏目前做到哪一步。使用 Codex 时，游戏通过审查、构建和自动试玩后才算完成。
 
 ## Fork 并定制
 
-Noobi.ai 把关键能力放在可替换的边界上，一个有价值的 Fork 可以从很小的改动开始：
+如果想扩展 Robi AI，可以先从下表中对应的文件入手。
 
 | 目标 | 从这里开始 |
 | --- | --- |
+| 修改 Antigravity 游戏生成流程或模型选择 | [网页游戏制作](src/main/antigravityGameProduction.ts)和[命令行客户端](src/main/antigravityGenerationClient.ts) |
 | 增加或修改媒体 Provider | [`mediaProviderStore.ts`](src/main/mediaProviderStore.ts) 与 [`mediaGenerationService.ts`](src/main/mediaGenerationService.ts) |
 | 通过 MCP 连接工具或内部服务 | [`mcpConfigManager.ts`](src/main/mcpConfigManager.ts) |
 | 修改 Planner、Implementer、Reviewer 或 Repair 行为 | [`promptTemplateStore.ts`](src/main/promptTemplateStore.ts) 与 [`gameHarness.ts`](src/main/gameHarness.ts) 的提示词契约 |
@@ -113,7 +94,7 @@ Noobi.ai 把关键能力放在可替换的边界上，一个有价值的 Fork �
 - 本地可玩预览、工程文件树与统一素材库
 - Agent 自动选择 Web 或 Godot 4，并检查 Godot 环境与 Export Templates
 - 使用宿主管理的内部时序与动画契约，不再让用户选择帧率生成策略
-- Noobi 多角色分工、动作状态、可选工坊场景和动态钓鱼背景
+- 首页游戏点子卡片、浅色与深色主题，以及带预览、制作进度和对话的工作台
 - 持久化项目与可恢复的 Codex Implementer 线程
 
 ### 媒体与扩展
@@ -177,9 +158,9 @@ npm run package:mac
 
 欢迎提升管线安全性、可移植性和可扩展性的贡献。请先阅读 [`CONTRIBUTING.md`](CONTRIBUTING.md)，运行 `npm run verify`，再提交范围清晰的 Pull Request。安全问题请按 [`SECURITY.md`](SECURITY.md) 私下报告。
 
-## 许可证
+## 项目来源与许可证
 
-项目所有者尚未发布许可证。在正式加入 `LICENSE` 前，仓库内容仍受默认版权规则约束。如果你准备分发衍生版本，请关注[仓库 Issues](https://github.com/Innate-Labs/Noobi.ai/issues)或先联系维护者。
+Robi AI 基于 [Innate Labs 的 Noobi.ai](https://github.com/Innate-Labs/Noobi.ai) 开发。上游尚未发布许可证，原项目代码仍受默认版权规则约束。如需再分发衍生版本，请先联系上游维护者。
 
 ## 文档
 

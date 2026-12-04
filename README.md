@@ -1,72 +1,54 @@
 <p align="center">
-  <img src="docs/images/noobi-app-icon.png" width="112" alt="Noobi.ai app icon">
+  <img src="src/renderer/assets/robi-mark.png" width="96" height="96" alt="Robi AI app icon">
 </p>
 
-<h1 align="center">Noobi.ai</h1>
+<h1 align="center">Robi AI</h1>
 
-<p align="center">
-  <strong>Turn one game idea into a reviewed, playable Web or Godot game.</strong><br>
-  A local-first desktop production agent powered by Codex App Server and Godot 4.
-</p>
+<p align="center"><a href="README.zh-CN.md">简体中文</a> · <a href="#quick-start">Quick start</a> · <a href="#the-workbench">Workbench</a></p>
 
-<p align="center">
-  <a href="https://github.com/Innate-Labs/Noobi.ai/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Innate-Labs/Noobi.ai/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/Innate-Labs/Noobi.ai/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Innate-Labs/Noobi.ai?style=flat"></a>
-  <a href="https://github.com/Innate-Labs/Noobi.ai/forks"><img alt="GitHub forks" src="https://img.shields.io/github/forks/Innate-Labs/Noobi.ai?style=flat"></a>
-  <img alt="Platform: macOS" src="https://img.shields.io/badge/platform-macOS-11120f">
-  <img alt="Developer preview" src="https://img.shields.io/badge/status-developer%20preview-E9A93A">
-</p>
+Robi AI is a macOS app for making games with Codex or Antigravity. Pick a game idea from the gallery or write your own, choose a model, then play the result in the same window. The game files stay in a folder you choose.
 
-<p align="center">
-  <a href="#quick-start"><strong>Run from source</strong></a> ·
-  <a href="#fork-and-customize"><strong>Fork &amp; customize</strong></a> ·
-  <a href="docs/ARCHITECTURE.md"><strong>Architecture</strong></a> ·
-  <a href="README.zh-CN.md"><strong>简体中文</strong></a>
-</p>
-
-![Noobi.ai production workbench showing the agent pipeline, playable preview, assets and project files](docs/images/noobi-workbench.png)
-
-Noobi.ai gives Codex a bounded game-production loop instead of asking one agent to improvise everything in a single pass. A read-only Planner scopes the work, an Implementer builds inside an isolated project directory, an independent Reviewer checks the result, and the host builds and plays the production output before completion. Failed review, build or playtest checks return to the same Implementer for up to three repair rounds.
-
-> **Current status:** developer preview for macOS. No signed or notarized binary is published yet; run it from source. The output is a standalone Web or Godot 4 project in your own workspace.
-
-## Why Noobi.ai
-
-| | What you get |
-| --- | --- |
-| **From prompt to playable** | Start with a natural-language brief, let the Agent choose Web or Godot 4, and preview a real standalone game workspace locally. |
-| **Review-gated production loop** | Planner → Implementer → Reviewer → formal build → automated playtest. Failed checks trigger up to three bounded repair rounds. |
-| **Automatic experience evaluation** | A sandboxed hidden browser exercises core controls, captures evidence, and checks visible gameplay, animation continuity and runtime errors. |
-| **Real media pipeline** | Route images, music, speech, sound effects and 3D through configured providers, Codex ImageGen, imported assets or procedural fallbacks. Failed assets remain visible as retryable placeholders. |
-| **A workspace you own** | Every game is a normal local project. Inspect the files, continue with Codex, commit it to Git, or take it outside Noobi.ai. |
-| **Built to extend** | Add media providers, Codex Skills, MCP servers, agent prompts, project templates, Godot export targets, or an entirely different workbench UI. |
+![Robi AI home screen with illustrated ideas for a gliding game, a submarine adventure and a lunar delivery run](docs/images/robi-home.png)
 
 ## Quick start
 
-### Requirements
-
-- macOS (the current tested and packaged target)
-- Node.js 22 LTS and npm
-- a ChatGPT/Codex account
-- an available image route: a configured image provider or Codex ImageGen
-- Godot 4 with exactly matching Web export templates, only when the Agent selects Godot
+Install Node.js 22 and npm 10 or later on your Mac, then run these commands in Terminal.
 
 ```bash
-git clone https://github.com/Innate-Labs/Noobi.ai.git
-cd Noobi.ai
+git clone https://github.com/guojunyu12/Robi-AI.git
+cd Robi-AI
 npm ci
 npm run dev
 ```
 
-On first launch, open **Settings → Codex account** and sign in. Noobi.ai uses an app-private `userData/codex-home`; it does not overwrite your global `~/.codex` configuration.
+### Connect a game-making service
 
-If Codex cannot be located automatically, point Noobi.ai at a binary explicitly:
+Open **账户与服务** (Accounts and services) in the sidebar. Sign in to the service you want to use. The model picker lists the models available to that account.
 
-```bash
-NOOBI_CODEX_BIN=/absolute/path/to/codex npm run dev
-```
+| Service | What you can make | Setup |
+| --- | --- | --- |
+| Codex | Web games and Godot 4 projects | Open **Codex 账户** and click **登录**. Enable an image provider or Codex ImageGen. Godot projects also require Godot 4 and matching Web export templates. |
+| Antigravity | Self-contained Canvas games that run in a browser | Install the Antigravity CLI (`agy`). Open **Antigravity 账户**, click **使用 Google 登录** and finish signing in with Google in your browser. Robi AI uses the CLI’s account. |
 
-## From idea to playable project
+If Robi AI cannot find your CLI, set `NOOBI_CODEX_BIN` or `NOOBI_ANTIGRAVITY_BIN` to the full path of the corresponding executable before running `npm run dev`.
+
+### Make your first game
+
+1. Pick an idea card to open an editable description, or click **自己写个点子** to start from scratch.
+2. Describe what the player does. For example, turn the gliding game into a rescue mission where the pilot has to find three stranded hikers.
+3. Select your service and model. Click **开始制作** (Start creating), then choose an empty folder for the project.
+
+## The workbench
+
+The screenshot shows *Firefly Supply Station* (萤火补给站), a Web game made with Antigravity. Play it in **预览** (Preview), follow production progress, or open **素材** (Assets) and **文件** (Files). To change the game, describe the change in the workbench. You can reopen the project from the home screen later.
+
+![Firefly Supply Station running in Robi AI, with production progress below the game and the Antigravity conversation on the right](docs/images/robi-workbench.png)
+
+## How game production works
+
+Antigravity plans, implements and reviews a single-file Web game. Robi AI builds the result and runs an automated playtest. You can use the same workflow to revise a compatible Web project.
+
+Codex selects Web or Godot for the idea. A Planner scopes the work, an Implementer builds the project and a Reviewer checks it before the local build and playtest.
 
 ```mermaid
 flowchart LR
@@ -85,16 +67,15 @@ flowchart LR
     Gate -. "External blocker" .-> Blocked["Blocked"]
 ```
 
-The workbench visualizes `Brief → Scaffold → GDD → Assets → World → Code → Verify → Complete`. Those stages explain progress; the Reviewer and host proof gate decide whether a run is actually complete.
-
-![Noobi.ai mascot orchestrating code, animation, 3D, audio and playable worlds](docs/images/noobi-game-agent-poster.png)
+The progress panel tracks the work from the brief through verification. On the Codex route, completion requires a successful review, build and playtest.
 
 ## Fork and customize
 
-Noobi.ai is intentionally organized around replaceable boundaries. A useful fork can start small:
+These files are starting points for extending Robi AI.
 
 | Goal | Start here |
 | --- | --- |
+| Change Antigravity generation or model selection | [Web game production](src/main/antigravityGameProduction.ts) and [CLI client](src/main/antigravityGenerationClient.ts) |
 | Add or change a media provider | [`mediaProviderStore.ts`](src/main/mediaProviderStore.ts) and [`mediaGenerationService.ts`](src/main/mediaGenerationService.ts) |
 | Connect a tool or internal service through MCP | [`mcpConfigManager.ts`](src/main/mcpConfigManager.ts) |
 | Change Planner, Implementer, Reviewer or Repair behavior | [`promptTemplateStore.ts`](src/main/promptTemplateStore.ts) and the prompt contracts in [`gameHarness.ts`](src/main/gameHarness.ts) |
@@ -113,7 +94,7 @@ Good first directions include a new provider adapter, Windows/Linux packaging, s
 - playable loopback preview, project files, and a unified asset library
 - Agent-selected Web or Godot 4 workspace with environment and export-template checks
 - host-managed timing and animation contracts without a user-facing FPS strategy selector
-- Noobi crew characters, role-based motion, selectable studio scenes and an animated fishing background
+- a game-idea gallery, light and dark themes, and a workbench with preview, progress and conversation panels
 - persistent projects and resumable Codex Implementer threads
 
 ### Media and extension layer
@@ -135,7 +116,7 @@ Good first directions include a new provider adapter, Windows/Linux packaging, s
 
 Read the full [product capability map](docs/PRODUCT_FUNCTIONS.md) and [architecture guide](docs/ARCHITECTURE.md).
 
-## Architecture at a glance
+## Codex architecture at a glance
 
 ```mermaid
 flowchart LR
@@ -205,9 +186,9 @@ Public distribution still requires Developer ID signing, Apple notarization and 
 
 Contributions that make the pipeline safer, more portable or easier to extend are welcome. Please read [`CONTRIBUTING.md`](CONTRIBUTING.md), run `npm run verify`, and open a focused pull request. Security reports should follow [`SECURITY.md`](SECURITY.md).
 
-## License
+## Project origin and license
 
-No project license has been published yet. Until the repository owners select and add one, the code remains under the default copyright rules. If you plan to distribute a derivative, watch [the repository issues](https://github.com/Innate-Labs/Noobi.ai/issues) or contact the maintainers first.
+Robi AI is a fork of [Innate Labs’ Noobi.ai](https://github.com/Innate-Labs/Noobi.ai). The upstream project has not published a license, and its code remains under the default copyright rules. Contact the upstream maintainers before redistributing a derivative.
 
 ## Documentation
 
