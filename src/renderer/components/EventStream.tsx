@@ -48,8 +48,7 @@ export function EventStream({ project, events }: EventStreamProps) {
   return (
     <div className="event-stream" ref={streamRef} aria-live="polite">
       <article className="brief-card">
-        <span className="eyebrow">01 / CREATIVE BRIEF</span>
-        <h2>{project.name}</h2>
+        <h3>游戏创意</h3>
         <p>{project.idea}</p>
         <footer>
           <span>{project.root}</span>
@@ -62,11 +61,11 @@ export function EventStream({ project, events }: EventStreamProps) {
       {events.length === 0 ? (
         <div className="stream-empty">
           <CircleDot size={22} />
-          <strong>{project.status === 'draft' ? 'Agent 等待启动' : '等待新的制作事件'}</strong>
+          <strong>{project.status === 'draft' ? '等待开始制作' : '等待新的制作事件'}</strong>
           <p>
             {project.status === 'draft'
               ? '启动后，这里会持续展示计划、工具调用、文件变化和验证结果。'
-              : '在下方输入修改要求，Noobi 会在同一 Codex 线程中继续。'}
+              : '在下方输入修改要求，继续制作当前游戏。'}
           </p>
         </div>
       ) : null}
@@ -103,7 +102,7 @@ export function EventStream({ project, events }: EventStreamProps) {
                     })}
                   </time>
                 </header>
-                {event.method ? <code>{event.method}</code> : null}
+                {event.method ? <details className="event-method"><summary>技术详情</summary><code>{event.method}</code></details> : null}
                 <pre className={isLong && !isExpanded ? 'is-collapsed' : ''}>
                   {event.message}
                 </pre>
@@ -134,7 +133,7 @@ export function EventStream({ project, events }: EventStreamProps) {
       {project.status === 'running' ? (
         <div className="live-indicator">
           <span className="pulse" />
-          CODEX TURN ACTIVE
+          {project.provider === 'antigravity' ? 'Antigravity' : 'Codex'} 正在制作
         </div>
       ) : null}
     </div>

@@ -40,6 +40,29 @@ describe('ProjectStore renaming', () => {
 });
 
 describe('ProjectStore selected workspace directory', () => {
+  it('restores the selected provider and opens projects from before provider selection', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'noobi-provider-'));
+    roots.push(root);
+    const catalog = join(root, 'catalog.json');
+    const workspace = join(root, 'games');
+    const store = new ProjectStore(catalog, workspace);
+    const project = await store.create({
+      name: 'Night Run', idea: 'Collect stars', parentDirectory: workspace,
+      provider: 'antigravity', model: 'ag-model',
+    });
+    expect(await new ProjectStore(catalog, workspace).get(project.id)).toMatchObject({
+      provider: 'antigravity', model: 'ag-model',
+    });
+    await store.update(project.id, { provider: 'codex', model: 'codex-model' });
+    const saved = JSON.parse(await readFile(catalog, 'utf8'));
+    expect(saved.projects[0].provider).toBe('codex');
+    delete saved.projects[0].provider;
+    await writeFile(catalog, JSON.stringify(saved));
+    expect(await new ProjectStore(catalog, workspace).get(project.id)).toMatchObject({
+      provider: 'codex', model: 'codex-model',
+    });
+  });
+
   it('initializes the exact empty folder selected by the user without nesting another directory', async () => {
     const root = await mkdtemp(join(tmpdir(), 'noobi-selected-workspace-'));
     roots.push(root);

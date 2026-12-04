@@ -5,6 +5,8 @@ import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const require = createRequire(import.meta.url);
+const chatGptDesktopCli =
+  '/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex';
 
 const TARGETS: Record<string, { packageName: string; triple: string; executable: string }> = {
   'darwin-arm64': {
@@ -44,18 +46,19 @@ export async function locateCodexBinary(): Promise<string> {
   if (process.env.NOOBI_CODEX_BIN) candidates.push(process.env.NOOBI_CODEX_BIN);
 
   const target = TARGETS[`${process.platform}-${process.arch}`];
+  let bundledPath: string | undefined;
   if (target) {
     try {
       const packageJson = require.resolve(`${target.packageName}/package.json`);
-      candidates.push(
-        join(dirname(packageJson), 'vendor', target.triple, 'bin', target.executable),
-      );
+      bundledPath = join(dirname(packageJson), 'vendor', target.triple, 'bin', target.executable);
+      candidates.push(bundledPath);
     } catch {
       // The platform package is optional; continue to installed Codex candidates.
     }
   }
 
   if (process.platform === 'darwin') {
+    candidates.push(chatGptDesktopCli);
     candidates.push('/Applications/ChatGPT.app/Contents/Resources/codex');
     candidates.push('/Applications/Codex.app/Contents/Resources/codex');
   }
@@ -73,6 +76,14 @@ export async function locateCodexBinary(): Promise<string> {
     const candidate = unpackedAsarPath(lexical);
     try {
       await access(candidate, constants.X_OK);
+      if (
+        process.platform === 'darwin'
+        && lexical === bundledPath
+        && lexical !== process.env.NOOBI_CODEX_BIN
+        && hasNewerDesktopCli(candidate)
+      ) {
+        return await realpath(chatGptDesktopCli).catch(() => realpath(candidate));
+      }
       return await realpath(candidate);
     } catch (error) {
       failures.push(`${candidate}: ${error instanceof Error ? error.message : String(error)}`);
@@ -81,6 +92,15 @@ export async function locateCodexBinary(): Promise<string> {
   throw new Error(
     `Unable to locate a runnable Codex binary. Set NOOBI_CODEX_BIN. Checked ${failures.length} candidate(s).`,
   );
+}
+
+function hasNewerDesktopCli(bundledPath: string): boolean {
+  const releasePattern = /^codex-cli (\d+\.\d+\.\d+)(?:[-+]|$)/u;
+  const desktop = readCodexVersion(chatGptDesktopCli)?.match(releasePattern)?.[1];
+  if (!desktop) return false;
+  const bundled = readCodexVersion(bundledPath)?.match(releasePattern)?.[1];
+  // Keep the tested bundled CLI on a tie, including prereleases of the same release.
+  return Boolean(bundled && desktop.localeCompare(bundled, 'en', { numeric: true }) > 0);
 }
 
 export function readCodexVersion(binaryPath: string): string | null {

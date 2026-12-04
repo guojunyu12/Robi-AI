@@ -7,6 +7,8 @@ import {
 import { useRotatingPrompt } from '../useRotatingPrompt';
 
 interface RotatingIdeaInputProps {
+  id?: string;
+  'aria-label'?: string;
   value: string;
   busy: boolean;
   onChange: ChangeEventHandler<HTMLTextAreaElement>;
@@ -14,16 +16,18 @@ interface RotatingIdeaInputProps {
 }
 
 export const RotatingIdeaInput = forwardRef<HTMLTextAreaElement, RotatingIdeaInputProps>(
-  function RotatingIdeaInput({ value, busy, onChange, onKeyDown }, ref) {
+  function RotatingIdeaInput({ id, 'aria-label': label, value, busy, onChange, onKeyDown }, ref) {
     const prompt = useRotatingPrompt({ paused: value.length > 0 || busy });
     return (
       <textarea
         ref={ref}
+        id={id}
+        disabled={busy}
         className={prompt.isEasterEgg ? 'is-easter-egg' : undefined}
         value={value}
         rows={4}
         maxLength={12_000}
-        aria-label="描述你想制作的游戏"
+        aria-label={label ?? '描述你想制作的游戏'}
         placeholder={prompt.text}
         onChange={onChange}
         onKeyDown={onKeyDown}

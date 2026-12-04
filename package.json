@@ -1,5 +1,5 @@
 {
-  "name": "noobi-ai",
+  "name": "robi-ai",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -82,7 +82,7 @@
   },
   "build": {
     "appId": "ai.noobi.desktop",
-    "productName": "Noobi.ai",
+    "productName": "Robi AI",
     "asar": true,
     "asarUnpack": [
       "node_modules/@openai/codex-*/vendor/**/*"
@@ -107,7 +107,7 @@
     },
     "dmg": {
       "backgroundColor": "#11120f",
-      "title": "Noobi.ai ${version}"
+      "title": "Robi AI ${version}"
     }
   }
 }

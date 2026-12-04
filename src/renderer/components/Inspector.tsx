@@ -91,12 +91,14 @@ export function Inspector({
   });
   const [selectedFile, setSelectedFile] = useState<FileReadResult | null>(null);
   const [loading, setLoading] = useState(false);
+  const [inspectionReady, setInspectionReady] = useState(false);
   const [importing, setImporting] = useState(false);
   const [retryingPlanId, setRetryingPlanId] = useState<string | null>(null);
   const [evaluatingExperience, setEvaluatingExperience] = useState(false);
   const [experienceReportOpen, setExperienceReportOpen] = useState(false);
   const [previewRevision, setPreviewRevision] = useState(0);
-  const [showBuildPreview, setShowBuildPreview] = useState(false);
+  const [previewMode, setPreviewMode] = useState<'auto' | 'game' | 'studio'>('auto');
+  const inspectionSequence = useRef(0);
   const [dragActive, setDragActive] = useState(false);
   const [crewSaving, setCrewSaving] = useState(false);
   const [crewEditorOpen, setCrewEditorOpen] = useState(false);
@@ -109,6 +111,7 @@ export function Inspector({
   const experienceCancelRequested = useRef(false);
   const previousProjectStatus = useRef(project.status);
   const imageGate = payload.imageGenerationGate;
+  const requiresGeneratedImages = project.provider !== 'antigravity';
   const hasGeneratedImage = imageGate.state === 'trusted-referenced';
   const terminal = ['completed', 'failed', 'stopped'].includes(project.status);
   const requirementState = hasGeneratedImage
@@ -122,7 +125,7 @@ export function Inspector({
     payload.experienceReport,
   );
   const showProductionScene = !payload.previewUrl
-    || (project.status === 'running' && !showBuildPreview);
+    || previewMode === 'studio' || (project.status === 'running' && previewMode === 'auto');
   const resolvedNoobiPackId = project.noobiPackOverrideId
     ?? settings.defaultNoobiPackId
     ?? 'classic';
@@ -133,15 +136,21 @@ export function Inspector({
   const resolvedNoobiSceneId = settings.defaultNoobiSceneId ?? DEFAULT_NOOBI_SCENE_ID;
   const resolvedNoobiPack = NOOBI_PACK_OPTIONS.find((option) => option.id === resolvedNoobiPackId);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (reloadPreview = false) => {
+    const sequence = ++inspectionSequence.current;
     setLoading(true);
     try {
-      setPayload(await window.noobi.inspectProject(project.id));
-      setPreviewRevision((value) => value + 1);
+      const result = await window.noobi.inspectProject(project.id);
+      if (sequence !== inspectionSequence.current) return;
+      setPayload(result);
+      if (reloadPreview) setPreviewRevision((value) => value + 1);
     } catch (error) {
-      onError(toMessage(error));
+      if (sequence === inspectionSequence.current) onError(toMessage(error));
     } finally {
-      setLoading(false);
+      if (sequence === inspectionSequence.current) {
+        setInspectionReady(true);
+        setLoading(false);
+      }
     }
   }, [onError, project.id]);
 
@@ -149,15 +158,16 @@ export function Inspector({
     setSelectedFile(null);
     setTab('preview');
     setAssetNotice(null);
-    setShowBuildPreview(false);
+    setPreviewMode('auto');
     setExperienceReportOpen(false);
     setCrewEditorOpen(false);
     void refresh();
+    return () => { inspectionSequence.current++; };
   }, [project.id, project.root, refresh]);
 
   useEffect(() => {
     if (project.status === 'running' && previousProjectStatus.current !== 'running') {
-      setShowBuildPreview(false);
+      setPreviewMode('auto');
     }
     previousProjectStatus.current = project.status;
   }, [project.status]);
@@ -175,7 +185,7 @@ export function Inspector({
 
   useEffect(() => {
     if (project.status === 'completed' || project.status === 'failed' || project.status === 'stopped') {
-      void refresh();
+      void refresh(true);
     }
   }, [project.status, refresh]);
 
@@ -372,10 +382,10 @@ export function Inspector({
       <div className="inspector-toolbar">
         <span>
           {tab === 'preview'
-            ? showProductionScene ? 'NOOBI PRODUCTION STUDIO' : 'LOCAL GAME PREVIEW'
+            ? showProductionScene ? 'Robi 制作工坊' : '游戏画面'
             : tab === 'assets'
-              ? 'GAME ASSET LIBRARY'
-              : 'PROJECT FILES'}
+              ? '素材库'
+              : '项目目录'}
         </span>
         <div className="inspector-toolbar-actions">
           {tab === 'preview' && showExperienceReport ? (
@@ -395,7 +405,7 @@ export function Inspector({
                 ref={crewToggleRef}
                 aria-expanded={crewEditorOpen}
                 aria-controls="project-noobi-crew-editor"
-                title="编辑项目 Noobi 制作编队"
+                title="编辑项目 Robi 制作编队"
                 onClick={() => setCrewEditorOpen((open) => !open)}
               >
                 <Users size={13} aria-hidden="true" />
@@ -412,28 +422,27 @@ export function Inspector({
                 <strong>{resolvedNoobiCrew.length}人</strong>
               </button>
             ) : (
-              <div className="inspector-solo-indicator" aria-label={`单人搭档：${resolvedNoobiPack?.avatarLabel ?? 'Noobi'}`}>
+              <div className="inspector-solo-indicator" aria-label={`单人搭档：${resolvedNoobiPack?.avatarLabel ?? 'Robi'}`}>
                 {resolvedNoobiPack ? <img src={resolvedNoobiPack.avatarImage} alt="" draggable={false} /> : null}
                 <span>
-                  <small>SOLO</small>
                   <strong>单人</strong>
                 </span>
               </div>
             )
           ) : null}
-          {tab === 'preview' && project.status === 'running' && payload.previewUrl ? (
+          {tab === 'preview' && payload.previewUrl ? (
             <button
               className="preview-mode-toggle"
               type="button"
-              aria-pressed={showBuildPreview}
-              onClick={() => setShowBuildPreview((value) => !value)}
+              aria-pressed={!showProductionScene}
+              onClick={() => setPreviewMode(showProductionScene ? 'game' : 'studio')}
             >
-              <MonitorPlay size={12} /> {showBuildPreview ? '制作场景' : '当前构建'}
+              <MonitorPlay size={12} /> {showProductionScene ? '查看游戏' : '制作场景'}
             </button>
           ) : null}
           {tab === 'assets' ? (
             <>
-              <span
+              {requiresGeneratedImages && <span
                 className={`asset-requirement-chip ${requirementState}`}
                 title={imageGate.state === 'trusted-referenced'
                   ? '宿主已验证生成来源及生产代码引用'
@@ -442,7 +451,7 @@ export function Inspector({
                     : '宿主私有证明中尚无可信生成图片'}
               >
                 AI IMAGE · {hasGeneratedImage ? '宿主已验证' : imageGate.state === 'trusted-unreferenced' ? '待接入' : terminal ? '未满足' : '待生成'}
-              </span>
+              </span>}
               <button
                 className="asset-import-button"
                 type="button"
@@ -460,7 +469,7 @@ export function Inspector({
             aria-label="刷新检查器"
             title="刷新检查器"
             disabled={loading}
-            onClick={() => void refresh()}
+            onClick={() => void refresh(true)}
           >
             <RefreshCw size={13} className={loading ? 'spin' : ''} />
           </button>
@@ -471,7 +480,7 @@ export function Inspector({
         <aside
           className="inspector-crew-panel"
           id="project-noobi-crew-editor"
-          aria-label="项目 Noobi 制作编队"
+          aria-label="项目 Robi 制作编队"
           onKeyDown={(event) => {
             if (event.key !== 'Escape') return;
             event.stopPropagation();
@@ -509,7 +518,7 @@ export function Inspector({
             value={resolvedNoobiCrew}
             disabled={project.status === 'running'}
             busy={crewSaving}
-            label="项目 Noobi 制作编队"
+            label="项目 Robi 制作编队"
             onChange={(crew) => void selectNoobiCrew(crew)}
           />
           <footer>
@@ -538,7 +547,9 @@ export function Inspector({
 
       {tab === 'preview' ? (
         <div className="preview-pane">
-          {!showProductionScene && payload.previewUrl ? (
+          {!inspectionReady ? (
+            <div className="workbench-preview-loading" role="status">正在载入游戏画面…</div>
+          ) : !showProductionScene && payload.previewUrl ? (
             <iframe
               key={`${payload.previewUrl}:${previewRevision}`}
               src={`${payload.previewUrl}?noobi=${previewRevision}`}
@@ -588,6 +599,7 @@ export function Inspector({
         </div>
       ) : tab === 'assets' ? (
         <AssetStudio
+          requiresGeneratedImages={requiresGeneratedImages}
           assets={payload.assets}
           assetPlans={payload.assetPlans}
           previewUrl={payload.previewUrl}
@@ -596,7 +608,7 @@ export function Inspector({
           projectStatus={project.status}
           imageGenerationGate={imageGate}
           onImport={importAssets}
-          onRegenerate={regenerate}
+          onRegenerate={requiresGeneratedImages ? regenerate : undefined}
           retryingPlanId={retryingPlanId}
         />
       ) : (
@@ -684,12 +696,12 @@ export function ExperienceReportTrigger({
   const tone = evaluating ? 'running' : report?.verdict ?? 'waiting';
   const presentation = experienceReportPresentation(report, projectStatus);
   const status = evaluating
-    ? 'RUNNING'
+    ? '进行中'
     : report?.verdict === 'pass'
-      ? 'PASS'
+      ? '通过'
       : report?.verdict === 'repair'
-        ? 'REPAIR'
-        : 'WAITING';
+        ? '需修改'
+        : '待开始';
 
   return (
     <button
@@ -701,10 +713,10 @@ export function ExperienceReportTrigger({
       title={`${expanded ? '收起' : '展开'}${presentation.title}`}
       onClick={onToggle}
     >
-      <span>PLAYTEST</span>
+      <span>试玩</span>
       {score === null
         ? <CircleDashed size={11} className={evaluating ? 'spin' : ''} aria-hidden="true" />
-        : <strong>{score}</strong>}
+        : <strong>{score} 分</strong>}
       <i>{status}</i>
       {expanded ? <Minimize2 size={12} aria-hidden="true" /> : <Maximize2 size={12} aria-hidden="true" />}
     </button>
@@ -935,6 +947,7 @@ function formatExperienceDuration(value: number | undefined): string {
 }
 
 function AssetStudio({
+  requiresGeneratedImages,
   assets,
   assetPlans,
   previewUrl,
@@ -946,6 +959,7 @@ function AssetStudio({
   onRegenerate,
   retryingPlanId,
 }: {
+  requiresGeneratedImages: boolean;
   assets: GameAssetRecord[];
   assetPlans: AssetPlanRecord[];
   previewUrl: string;
@@ -954,7 +968,7 @@ function AssetStudio({
   projectStatus: ProjectRecord['status'];
   imageGenerationGate: ProjectInspectorPayload['imageGenerationGate'];
   onImport: () => Promise<void>;
-  onRegenerate: (plan: AssetPlanRecord) => Promise<void>;
+  onRegenerate?: (plan: AssetPlanRecord) => Promise<void>;
   retryingPlanId: string | null;
 }) {
   const pendingPlans = unresolvedPlans(assetPlans);
@@ -984,12 +998,12 @@ function AssetStudio({
         : '宿主私有证明中没有可信生成图片；请检查图像 API 或 Codex ImageGen 后继续制作并重新验证。'
       : hasTrustedUnreferencedImage
         ? '宿主已验证图片来源，下一步需要让游戏生产代码真实加载并显示它。'
-        : 'Noobi 优先使用已配置图像 API，否则回退 Codex ImageGen；成功后会自动出现在这里。';
+        : 'Robi AI 优先使用已配置图像 API，否则回退 Codex ImageGen；成功后会自动出现在这里。';
     return (
-      <div className={`asset-empty requirement-imagegen${terminal ? ' is-error' : ''}`}>
+      <div className={`asset-empty${requiresGeneratedImages ? ' requirement-imagegen' : ''}${terminal && requiresGeneratedImages ? ' is-error' : ''}`}>
         <ImageIcon size={28} />
-        <strong>{emptyTitle}</strong>
-        <p>{emptyDescription}</p>
+        <strong>{requiresGeneratedImages ? emptyTitle : '素材库为空'}</strong>
+        <p>{requiresGeneratedImages ? emptyDescription : 'Antigravity 可在 Web 游戏中直接绘制画面。也可以导入自己的素材。'}</p>
         <button
           className="secondary-button"
           type="button"
@@ -1006,7 +1020,7 @@ function AssetStudio({
 
   return (
     <div className="asset-studio">
-      {!hasGeneratedImage ? (
+      {requiresGeneratedImages && !hasGeneratedImage ? (
         <div className={`asset-requirement-notice${terminal ? ' is-error' : ' is-pending'}`} role="status">
           <ImageIcon size={17} />
           <div>
@@ -1068,7 +1082,7 @@ function AssetSection({
   previewUrl: string;
   projectRunning: boolean;
   retryingPlanId: string | null;
-  onRegenerate: (plan: AssetPlanRecord) => Promise<void>;
+  onRegenerate?: (plan: AssetPlanRecord) => Promise<void>;
 }) {
   if (assets.length === 0 && plans.length === 0) return null;
   const displayItems = assets.flatMap<AssetDisplayItem>((asset) => {
@@ -1190,7 +1204,7 @@ function AssetPlanCard({
   plan: AssetPlanRecord;
   disabled: boolean;
   retrying: boolean;
-  onRegenerate: (plan: AssetPlanRecord) => Promise<void>;
+  onRegenerate?: (plan: AssetPlanRecord) => Promise<void>;
 }) {
   const status = ASSET_PLAN_STATUS[plan.status];
   const canRegenerate = ['failed', 'waiting-agent', 'generated'].includes(plan.status);
@@ -1223,7 +1237,7 @@ function AssetPlanCard({
         <footer>
           <span>ATTEMPT {plan.attemptCount.toString().padStart(2, '0')}</span>
           {plan.route ? <span>{plan.route.toUpperCase()}</span> : null}
-          {canRegenerate ? (
+          {canRegenerate && onRegenerate ? (
             <button
               type="button"
               disabled={disabled}

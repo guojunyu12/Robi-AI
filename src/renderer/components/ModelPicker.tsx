@@ -120,12 +120,12 @@ export function ModelPicker({
 
   function chooseModel(model: string) {
     onChange(model);
-    setSection(null);
+    closeMenu();
   }
 
   function chooseEffort(next: string) {
     onEffortChange(next);
-    setSection(null);
+    closeMenu();
   }
 
   function resetToDefaults() {
@@ -212,7 +212,7 @@ export function ModelPicker({
               <ChevronRight size={14} />
             </button>
             {section === 'model' ? (
-              <div className="home-model-options" role="listbox" aria-label="选择 Codex 模型">
+              <div className="home-model-options" role="listbox" aria-label="选择制作模型">
                 {models.map((item) => {
                   const selected = item.model === activeModel?.model;
                   return (
@@ -222,7 +222,7 @@ export function ModelPicker({
                       type="button"
                       role="option"
                       aria-selected={selected}
-                      title={item.description || 'Codex Agent 模型'}
+                      title={item.description || item.displayName}
                       onClick={() => chooseModel(item.model)}
                     >
                       <span>
@@ -237,7 +237,7 @@ export function ModelPicker({
             ) : null}
           </div>
 
-          <div className="home-model-section">
+          {efforts.length > 0 && <div className="home-model-section">
             <button
               className={`home-model-row ${section === 'effort' ? 'is-open' : ''}`}
               type="button"
@@ -273,7 +273,7 @@ export function ModelPicker({
                 })}
               </div>
             ) : null}
-          </div>
+          </div>}
 
           <div className="home-model-divider" role="separator" />
 

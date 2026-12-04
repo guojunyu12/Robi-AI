@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
 import { lstat, mkdir, readFile, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -24,6 +25,7 @@ import type {
   EnvironmentToolStatus,
   ExtensionSettingsSnapshot,
   GameAssetRecord,
+  GameProvider,
   GameplayExperienceReport,
   McpServerSetting,
   MediaCapability,
@@ -45,6 +47,7 @@ import type {
 } from '../shared/contracts.js';
 import {
   DEFAULT_NOOBI_CREW,
+  gameProviderOrDefault,
   isNoobiCrew,
   isNoobiPackId,
   isNoobiSceneId,
@@ -55,6 +58,9 @@ import {
 import { AssetStore } from './assetStore.js';
 import { AssetPlanStore } from './assetPlanStore.js';
 import { ApprovalBroker } from './approvalBroker.js';
+import { AntigravityAccount } from './antigravityAccount.js';
+import { AntigravityGenerationClient } from './antigravityGenerationClient.js';
+import { runAntigravityGameProduction } from './antigravityGameProduction.js';
 import { CodexAppServer } from './codexAppServer.js';
 import { EventLog } from './eventLog.js';
 import { notificationToEvent, routeThreadId, type ThreadRoute } from './eventMapper.js';
@@ -121,13 +127,22 @@ import {
 
 const moduleDirectory = dirname(fileURLToPath(import.meta.url));
 const smokeCapture = process.env.NOOBI_SMOKE_CAPTURE?.trim() || null;
-if (smokeCapture) app.setPath('userData', resolve('.noobi-smoke/user-data'));
-
+const productName = 'Robi AI';
+// Electron derives the macOS Keychain service from the startup name. Keep that
+// identity and pin both profile paths before applying the public-facing name.
 app.setName('Noobi.ai');
+const profilePath = smokeCapture ? resolve('.noobi-smoke/user-data') : app.getPath('userData');
+mkdirSync(profilePath, { recursive: true, mode: 0o700 });
+app.setPath('userData', profilePath);
+app.setPath('sessionData', profilePath);
+app.prependOnceListener('will-finish-launching', () => app.setName(productName));
 
 const runtime = new CodexAppServer({
   codexHome: join(app.getPath('userData'), 'codex-home'),
 });
+const antigravity = new AntigravityAccount();
+const antigravityClient = new AntigravityGenerationClient();
+const antigravityRuns = new Map<string, { controller: AbortController; finished: Promise<void> }>();
 const engineAdvisor = new GameEngineAdvisor(runtime);
 const harness = new GameHarness(runtime);
 const previews = new PreviewServer();
@@ -167,7 +182,7 @@ if (!hasSingleInstanceLock) {
 } else {
   void app.whenReady().then(launch).catch((error) => {
     if (smokeCapture) process.stderr.write(`Noobi UI smoke failed: ${asError(error).message}\n`);
-    else dialog.showErrorBox('Noobi.ai 无法启动', asError(error).message);
+    else dialog.showErrorBox(`${productName} 无法启动`, asError(error).message);
     app.exit(1);
   });
   app.on('second-instance', () => {
@@ -304,7 +319,7 @@ async function createWindow(): Promise<void> {
     minWidth: 760,
     minHeight: 620,
     backgroundColor: '#11120f',
-    title: 'Noobi.ai',
+    title: productName,
     show: false,
     webPreferences: {
       preload: join(moduleDirectory, 'preload.cjs'),
@@ -452,6 +467,10 @@ function bindIpc(): void {
     return result;
   });
   handle('noobi:runtime:logout', async () => runtimeStatusForUi(await runtime.logout()));
+  handle('noobi:antigravity:status', () => antigravity.getStatus());
+  handle('noobi:antigravity:models', () => listSignedInAntigravityModels());
+  handle('noobi:antigravity:login', () => antigravity.startLogin());
+  handle('noobi:antigravity:cancel', () => antigravity.cancelLogin());
   handle('noobi:dialog:directory', async () => {
     const settings = await projectStore.getSettings();
     const options: Electron.OpenDialogOptions = {
@@ -514,34 +533,17 @@ function bindIpc(): void {
     const selectedProjectDirectory = await resolveEmptyProjectDirectory(projectDirectory);
     const projectName = basename(selectedProjectDirectory).trim().slice(0, 100);
     if (!projectName) throw new Error('请选择游戏项目文件夹');
-    const [settings, godot] = await Promise.all([
-      projectStore.getSettings(),
-      godotEnvironmentService.refresh(),
-    ]);
-    const decision = await engineAdvisor.decide({
-      cwd: selectedProjectDirectory,
-      idea: typeof input?.idea === 'string' ? input.idea : '',
-      model: input?.model,
-      effort: settings.defaultEffort,
-      attachments: attachments.metadata,
-      godot: {
-        canCreateProjects: godot.canCreateProjects,
-        canExportWeb: godot.canExportProjects && godot.exportTemplates.targets.web,
-        version: godot.tool.version,
-      },
-    });
-    if (decision.engine === 'godot' && !godot.canCreateProjects) {
-      throw new Error('引擎判断 Agent 选择了 Godot，但 Godot 4 环境尚未就绪；请先打开设置 → 环境管理。');
-    }
-    const exportGodotStarter = decision.engine === 'godot'
-      && godot.canExportProjects
-      && godot.exportTemplates.targets.web;
+    const provider = gameProviderOrDefault(input.provider);
+    const decision = provider === 'antigravity'
+      ? { engine: 'web' as const, rationale: 'Antigravity 将制作可在浏览器中直接运行的 Web 游戏。', exportGodotStarter: false }
+      : await selectCodexGameEngine(input, selectedProjectDirectory, attachments.metadata);
     const project = await withProceduralIcon(
       await projectStore.create({
         name: projectName,
         idea: input.idea,
         projectDirectory: selectedProjectDirectory,
         model: input.model,
+        provider,
         engine: decision.engine,
       }),
     );
@@ -582,7 +584,7 @@ function bindIpc(): void {
     }
     if (project.engine === 'godot') {
       try {
-        await verifyGodotProject(project, exportGodotStarter);
+        await verifyGodotProject(project, decision.exportGodotStarter);
       } catch (error) {
         const failed = await updateProject(project.id, {
           status: 'failed',
@@ -656,6 +658,23 @@ function bindIpc(): void {
       const locatedProject = await ensureProjectLocation(project, { ignoreRunReservation: true });
       if (!locatedProject) throw new Error('尚未重新连接项目文件夹，本次制作没有启动。');
       project = locatedProject;
+      const provider = gameProviderOrDefault(input.provider ?? project.provider);
+      const previousModel = provider === gameProviderOrDefault(project.provider) ? project.model : null;
+      if (provider === 'antigravity') {
+        if (project.engine !== 'web') throw new Error('Antigravity 当前支持 Web 游戏。此 Godot 项目请使用 Codex 制作。');
+        const models = await listSignedInAntigravityModels();
+        const model = input.model ?? previousModel ?? defaultModel(models);
+        if (!model || !models.some(option => option.model === model)) {
+          throw new Error('此模型未出现在当前 Antigravity 账户的可用模型列表中，请重新选择。');
+        }
+        const running = await markGameRunStarted(project, provider, model, input.prompt);
+        const controller = new AbortController();
+        const finished = executeAntigravityGame(running, input.prompt.trim(), model, controller.signal)
+          .finally(() => { antigravityRuns.delete(project.id); });
+        antigravityRuns.set(project.id, { controller, finished });
+        trackBackgroundRun(finished);
+        return running;
+      }
       if (project.engine === 'godot') {
         const godot = await godotEnvironmentService.refresh();
         if (!godot.canCreateProjects) {
@@ -670,7 +689,7 @@ function bindIpc(): void {
       const status = await runtime.start();
       if (!status.account) throw new Error('请先登录 ChatGPT，再启动游戏 Agent');
       const settings = await projectStore.getSettings();
-      const model = input.model ?? project.model ?? settings.defaultModel ?? defaultModel(status.models);
+      const model = input.model ?? previousModel ?? settings.defaultModel ?? defaultModel(status.models);
       const targetFrameRate = project.targetFrameRate;
       const imageProvider = activeMediaProvider('image');
       const audioProvider = activeMediaProvider('audio');
@@ -687,14 +706,10 @@ function bindIpc(): void {
         miniMaxMusicRequired,
       );
       const promptAdditions = await promptTemplateStore.enabledAdditions();
-      const prepared = await updateProject(project.id, {
-        model,
-        lastError: null,
-      });
       try {
-        await synchronizeWorkspaceHostPolicy(prepared.root, prepared);
-        if (prepared.engine === 'godot') {
-          await synchronizeGodotPresentationPolicy(prepared.root);
+        await synchronizeWorkspaceHostPolicy(project.root, project);
+        if (project.engine === 'godot') {
+          await synchronizeGodotPresentationPolicy(project.root);
         }
       } catch (error) {
         const message = `无法同步游戏引擎展示策略：${asError(error).message}`;
@@ -705,25 +720,7 @@ function bindIpc(): void {
         }).catch(() => undefined);
         throw new Error(message);
       }
-      await archiveLatestGameplayExperienceReport(prepared.root).catch((error) => {
-        throw new Error(`无法归档上一轮体验评测：${asError(error).message}`);
-      });
-      const running = await updateProject(project.id, {
-        status: 'running',
-        stage: 'brief',
-        activeTurnId: null,
-        lastError: null,
-      });
-      emitAgentEvent({
-        id: randomUUID(),
-        projectId: project.id,
-        kind: 'user',
-        title: '制作指令',
-        message: input.prompt.trim(),
-        stage: running.stage,
-        timestamp: new Date().toISOString(),
-        method: 'harness/user-request',
-      });
+      const running = await markGameRunStarted(project, provider, model, input.prompt);
       trackBackgroundRun(
         executeHarness(
           running,
@@ -746,7 +743,13 @@ function bindIpc(): void {
 
   handle('noobi:project:stop', async (_event, projectId: string) => {
     validateProjectId(projectId);
-    await harness.stop(projectId);
+    const gravityRun = antigravityRuns.get(projectId);
+    if (gravityRun) {
+      gravityRun.controller.abort();
+      await gravityRun.finished;
+    } else {
+      await harness.stop(projectId);
+    }
     const project = await projectStore.get(projectId);
     return project.status === 'running'
       ? updateProject(projectId, { status: 'stopped', activeTurnId: null })
@@ -937,7 +940,7 @@ function bindIpc(): void {
   ) => {
     const id = validateProjectId(projectId);
     if (packId !== null && !isNoobiPackId(packId)) {
-      throw new Error('无效的 Noobi 主题包');
+      throw new Error('无效的角色主题包');
     }
     return updateProject(id, { noobiPackOverrideId: packId });
   });
@@ -947,7 +950,7 @@ function bindIpc(): void {
     crew: unknown,
   ) => {
     const id = validateProjectId(projectId);
-    if (crew !== null && !isNoobiCrew(crew)) throw new Error('无效的 Noobi 协作编队');
+    if (crew !== null && !isNoobiCrew(crew)) throw new Error('无效的协作编队');
     return updateProject(id, {
       noobiCrewOverride: crew === null
         ? null
@@ -1405,6 +1408,90 @@ function codexEnvironmentTool(status: RuntimeStatus): EnvironmentToolStatus {
   };
 }
 
+async function selectCodexGameEngine(input: CreateProjectInput, cwd: string, attachments: EngineAdvisorAttachment[]) {
+  const [settings, godot] = await Promise.all([projectStore.getSettings(), godotEnvironmentService.refresh()]);
+  const canExportWeb = godot.canExportProjects && godot.exportTemplates.targets.web;
+  const decision = await engineAdvisor.decide({
+    cwd, idea: typeof input.idea === 'string' ? input.idea : '', model: input.model,
+    effort: settings.defaultEffort, attachments,
+    godot: { canCreateProjects: godot.canCreateProjects, canExportWeb, version: godot.tool.version },
+  });
+  if (decision.engine === 'godot' && !godot.canCreateProjects) {
+    throw new Error('引擎判断 Agent 选择了 Godot，但 Godot 4 环境尚未就绪；请先打开设置 → 环境管理。');
+  }
+  return { ...decision, exportGodotStarter: decision.engine === 'godot' && canExportWeb };
+}
+
+async function listSignedInAntigravityModels() {
+  const account = await antigravity.getStatus();
+  if (account.state !== 'signed-in') {
+    if (account.state === 'unavailable') throw new Error('未找到 Antigravity CLI，请打开设置 → Antigravity 账户。');
+    throw new Error(account.detail ?? '请先在设置 → Antigravity 账户完成 Google 登录。');
+  }
+  return antigravityClient.listModels();
+}
+
+async function markGameRunStarted(project: ProjectRecord, provider: GameProvider, model: string | null, prompt: string) {
+  await archiveLatestGameplayExperienceReport(project.root).catch((error) => {
+    throw new Error(`无法归档上一轮体验评测：${asError(error).message}`);
+  });
+  const running = await updateProject(project.id, {
+    provider, model, status: 'running', stage: 'brief', activeTurnId: null, lastError: null,
+    ...(provider !== gameProviderOrDefault(project.provider) ? { threadId: null, toolsetVersion: 0 } : {}),
+  });
+  emitAgentEvent({
+    id: randomUUID(), projectId: project.id, kind: 'user', title: '制作指令',
+    message: prompt.trim(), stage: running.stage, timestamp: new Date().toISOString(), method: 'harness/user-request',
+  });
+  return running;
+}
+
+async function executeAntigravityGame(project: ProjectRecord, prompt: string, model: string, signal: AbortSignal): Promise<void> {
+  let currentStage: PipelineStage = 'brief';
+  try {
+    await runAntigravityGameProduction({
+      project, prompt, signal,
+      generate: (text, turnSignal, jsonSchema) => antigravityClient.generate({
+        cwd: project.root, model, prompt: text, signal: turnSignal, jsonSchema,
+      }),
+      onStage: async (stage, message) => {
+        signal.throwIfAborted();
+        currentStage = stage;
+        await updateProject(project.id, { stage });
+        emitAgentEvent({
+          id: randomUUID(), projectId: project.id, kind: 'lifecycle', title: `Antigravity · ${model}`,
+          stage, message, timestamp: new Date().toISOString(), method: `antigravity/${stage}`,
+        });
+      },
+      validate: async validationSignal => {
+        const report = await evaluateProjectExperience(project, { preflight: 'required', signal: validationSignal });
+        return {
+          ok: report.verdict === 'pass',
+          findings: report.checks.filter(check => check.status === 'repair').map(check => `${check.label}: ${check.message}`),
+        };
+      },
+    });
+    signal.throwIfAborted();
+    await previews.stop(project.id);
+    await updateProject(project.id, { status: 'completed', stage: 'complete', activeTurnId: null, lastError: null });
+    emitAgentEvent({
+      id: randomUUID(), projectId: project.id, kind: 'assistant', stage: 'complete', title: '游戏制作完成',
+      message: `${model} 已完成实现与评审，正式构建已通过自动试玩。`, timestamp: new Date().toISOString(), method: 'antigravity/complete',
+    });
+  } catch (error) {
+    const stopped = signal.aborted;
+    const message = stopped ? '已停止 Antigravity 制作。' : asError(error).message;
+    await updateProject(project.id, {
+      status: stopped ? 'stopped' : isExternalDeliveryBlocker(message) ? 'waiting' : 'failed',
+      activeTurnId: null, lastError: stopped ? null : message,
+    });
+    emitAgentEvent({
+      id: randomUUID(), projectId: project.id, kind: stopped ? 'lifecycle' : 'error', stage: currentStage,
+      title: stopped ? '制作已停止' : 'Antigravity 制作未完成', message, timestamp: new Date().toISOString(), method: 'antigravity/end',
+    });
+  }
+}
+
 async function executeHarness(
   project: ProjectRecord,
   prompt: string,
@@ -1483,6 +1570,7 @@ function isProjectBusyForMutation(
   } = {},
 ): boolean {
   return harness.isRunning(projectId)
+    || antigravityRuns.has(projectId)
     || (!options.ignoreRunReservation && projectRunReservations.has(projectId))
     || (!options.ignoreDeletionReservation && projectDeletionReservations.has(projectId))
     || experienceEvaluationRuns.has(projectId)
@@ -2055,7 +2143,7 @@ async function ensureProjectLocation(
   while (true) {
     const options: Electron.OpenDialogOptions = {
       title: `重新连接“${project.name}”的项目文件夹`,
-      message: '请选择这个游戏改名或移动后的文件夹，NooBi 会核对项目身份并更新保存路径。',
+      message: '请选择这个游戏改名或移动后的文件夹，Robi AI 会核对项目身份并更新保存路径。',
       buttonLabel: '重新连接',
       defaultPath: dirname(project.root),
       properties: ['openDirectory'],
@@ -2194,7 +2282,7 @@ function handle(
 ): void {
   ipcMain.handle(channel, (event, ...args) => {
     assertTrustedRenderer(event);
-    if (shuttingDown) throw new Error('Noobi.ai 正在退出');
+    if (shuttingDown) throw new Error('Robi AI 正在退出');
     return listener(event, ...args);
   });
 }
@@ -2358,27 +2446,73 @@ async function captureSmoke(window: BrowserWindow, target: string): Promise<void
     );
     await delay(200);
   }
-  if (process.env.NOOBI_SMOKE_PROMPT_PROGRESS === '1') {
-    const samples: string[] = [];
-    for (let attempt = 0; attempt < 50; attempt += 1) {
-      const placeholder = await window.webContents.executeJavaScript(
-        `document.querySelector('[aria-label="描述你想制作的游戏"]')?.getAttribute('placeholder') ?? ''`,
-        true,
-      ) as string;
-      samples.push(placeholder);
-      await delay(100);
-    }
-    const lengths = samples.map((sample) => Array.from(sample).length);
-    const decreaseAt = lengths.findIndex((length, index) => index > 0 && length < lengths[index - 1]!);
-    const increaseAfter = lengths.findIndex((length, index) => (
-      index > decreaseAt + 1 && length > lengths[index - 1]!
-    ));
-    if (decreaseAt < 0 || increaseAfter < 0) {
-      throw new Error(`Rotating prompt did not complete a delete/type cycle: ${JSON.stringify(lengths)}`);
-    }
-    process.stdout.write(
-      `Noobi rotating prompt passed; samples=${samples.length}; min=${Math.min(...lengths)}; max=${Math.max(...lengths)}\n`,
+  const checkPrompt = process.env.NOOBI_SMOKE_PROMPT_PROGRESS === '1';
+  if (checkPrompt || process.env.NOOBI_SMOKE_MODEL_MENU === '1') {
+    await window.webContents.executeJavaScript(
+      `(async () => {
+        const afterRender = () => new Promise((done) => requestAnimationFrame(done));
+        const click = async (selector) => {
+          const button = document.querySelector(selector);
+          if (!(button instanceof HTMLButtonElement) || button.disabled) throw new Error('Missing control: ' + selector);
+          button.click();
+          await afterRender();
+        };
+        const editor = () => document.querySelector('textarea[aria-label="游戏创意"]');
+        if (${checkPrompt}) {
+          const cards = Array.from(document.querySelectorAll('button[data-idea]'));
+          if (cards.length !== 3) throw new Error('Expected three game idea cards');
+          const prompts = new Set();
+          for (const card of cards) {
+            await click('button[data-idea="' + CSS.escape(card.dataset.idea) + '"]');
+            const input = editor();
+            if (!input?.value.trim()) throw new Error('Selected idea did not populate the editor');
+            prompts.add(input.value);
+            await click('.gallery-back');
+          }
+          if (prompts.size !== cards.length) throw new Error('Idea cards did not provide distinct prompts');
+        }
+        await click('button[data-action="custom-idea"]');
+        const input = editor();
+        if (!input || input.disabled || input.value) throw new Error('A blank custom idea editor was expected');
+        input.focus();
+      })()`, true,
     );
+    if (checkPrompt) {
+      const reducedMotion = await window.webContents.executeJavaScript(
+        `window.matchMedia('(prefers-reduced-motion: reduce)').matches`, true,
+      ) as boolean;
+      const lengths: number[] = [];
+      let decreased = false;
+      let retyped = false;
+      for (let attempt = 0; attempt < (reducedMotion ? 1 : 70); attempt += 1) {
+        const length = await window.webContents.executeJavaScript(
+          `Array.from(document.querySelector('textarea[aria-label="游戏创意"]').placeholder).length`, true,
+        ) as number;
+        const previous = lengths.at(-1);
+        if (previous !== undefined && length < previous) decreased = true;
+        if (previous !== undefined && decreased && length > previous) retyped = true;
+        lengths.push(length);
+        if (reducedMotion || retyped) break;
+        await delay(100);
+      }
+      if (reducedMotion ? lengths[0] === 0 : !retyped) {
+        throw new Error(`Idea placeholder did not follow the motion preference: ${JSON.stringify(lengths)}`);
+      }
+      const prompt = '用方向键接住三颗星星。';
+      await window.webContents.insertText(prompt);
+      const restored = await window.webContents.executeJavaScript(
+        `(async () => {
+          const afterRender = () => new Promise((done) => requestAnimationFrame(done));
+          document.querySelector('.gallery-back').click();
+          await afterRender();
+          document.querySelector('button[data-action="custom-idea"]').click();
+          await afterRender();
+          return document.querySelector('textarea[aria-label="游戏创意"]')?.value;
+        })()`, true,
+      ) as string;
+      if (restored !== prompt) throw new Error('The custom game idea draft did not survive returning to the gallery');
+      process.stdout.write('Robi AI idea cards populated three different prompts and restored the custom draft\n');
+    }
   }
   if (process.env.NOOBI_SMOKE_MODEL_MENU === '1') {
     let opened = false;
@@ -2459,8 +2593,7 @@ async function captureSmoke(window: BrowserWindow, target: string): Promise<void
     await delay(350);
     const selectedSection = await window.webContents.executeJavaScript(
       `(() => {
-        const trigger = Array.from(document.querySelectorAll('.settings-nav button'))
-          .find((node) => node.textContent?.includes('Noobi 工坊'));
+        const trigger = document.querySelector('.settings-nav button[data-section="noobi"]');
         if (!(trigger instanceof HTMLButtonElement)) return false;
         trigger.click();
         return true;
@@ -3050,6 +3183,8 @@ async function readSmokeAssistantState(window: BrowserWindow): Promise<{
 }
 
 async function shutdown(): Promise<void> {
+  antigravity.dispose();
+  for (const run of antigravityRuns.values()) run.controller.abort();
   approvalBroker?.closeAll();
   for (const controller of manualExperienceControllers.values()) controller.abort();
   manualExperienceControllers.clear();
@@ -3070,7 +3205,7 @@ async function recoverInterruptedProjects(): Promise<void> {
       .map((project) => projectStore.update(project.id, {
         status: 'stopped',
         activeTurnId: null,
-        lastError: 'Noobi.ai 上次退出时，该任务没有确认完成。请检查文件后再继续。',
+        lastError: 'Robi AI 上次退出时，该任务没有确认完成。请检查文件后再继续。',
       })),
   );
 }
@@ -3147,15 +3282,15 @@ function validateSettingsPatch(value: Partial<AppSettings>): Partial<AppSettings
   for (const key of Object.keys(value)) if (!allowed.has(key)) throw new Error(`未知设置：${key}`);
   if (value.defaultNoobiStageMode !== undefined
     && !isNoobiStageMode(value.defaultNoobiStageMode)) {
-    throw new Error('无效的 Noobi 舞台模式');
+    throw new Error('无效的舞台模式');
   }
   if (value.defaultNoobiSoloSceneId !== undefined
     && !isNoobiPackId(value.defaultNoobiSoloSceneId)) {
-    throw new Error('无效的 Noobi 单人场景');
+    throw new Error('无效的单人场景');
   }
   if (value.defaultNoobiSceneId !== undefined
     && !isNoobiSceneId(value.defaultNoobiSceneId)) {
-    throw new Error('无效的 Noobi 场景');
+    throw new Error('无效的场景');
   }
   return value;
 }

@@ -1,0 +1,237 @@
+/* Shared frame and glass surfaces for the project gallery and workbench. */
+:root, :root[data-theme] {
+  --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --pixel: var(--sans);
+  --pixel-cjk: var(--sans);
+  --studio-bg: var(--bg);
+  --studio-surface: var(--panel);
+  --studio-surface-raised: var(--panel-hover);
+  --studio-text: var(--text);
+  --studio-muted: var(--muted);
+  --studio-accent: var(--accent);
+  --studio-accent-ink: var(--accent-ink);
+  --studio-border: var(--line);
+  --studio-shadow: var(--shadow);
+}
+/* Gradients are separate from the opaque surfaces used by native selects and menus. */
+:root, :root[data-theme='dark'] {
+  --bg: #101d30;
+  --panel: #192a41;
+  --panel-raised: #22374e;
+  --panel-hover: #2a405b;
+  --line: #39526a;
+  --line-strong: #5a7995;
+  --text: #eef7ff;
+  --text-soft: #d3e5f4;
+  --muted: #b1c7dc;
+  --faint: #9cb4c9;
+  --accent: #afd9ff;
+  --accent-ink: #14253b;
+  --accent-soft: #293f5b;
+  --shadow: rgb(3 10 22 / 36%);
+  --robi-glass: linear-gradient(140deg, rgb(37 60 83 / 93%), rgb(24 42 62 / 85%) 65%, rgb(34 56 78 / 90%));
+  --robi-edge: rgb(138 185 219 / 39%);
+  --robi-rim: inset 1px 1px 1px rgb(208 236 255 / 19%), inset -1px -1px 2px rgb(100 151 187 / 20%);
+  --robi-lift: 0 8px 28px rgb(0 8 20 / 22%);
+  --robi-tint: linear-gradient(105deg, #2f4968, #273f56);
+  --robi-canvas: radial-gradient(ellipse at 95% 3%, #29445f, transparent 48%),
+    radial-gradient(ellipse at 8% 90%, #253958, transparent 55%), linear-gradient(125deg, #18263b, #112034 80%, #19334a);
+}
+:root[data-theme='light'] {
+  --bg: #edf5fd;
+  --panel: #f9fcff;
+  --panel-raised: #f1f8ff;
+  --panel-hover: #dfedf9;
+  --line: #c5d8e9;
+  --line-strong: #96afc5;
+  --text: #1c385a;
+  --text-soft: #345473;
+  --muted: #4b6680;
+  --faint: #586f85;
+  --accent: #2e527e;
+  --accent-ink: #fff;
+  --accent-soft: #e3eefb;
+  --shadow: rgb(53 91 125 / 11%);
+  --robi-glass: linear-gradient(143deg, rgb(255 255 255 / 92%), rgb(243 249 255 / 74%) 50%, rgb(231 243 253 / 76%) 82%, rgb(255 255 255 / 84%));
+  --robi-edge: rgb(255 255 255 / 93%);
+  --robi-rim: inset 1px 1px 2px #fff, inset -1px -1px 3px rgb(150 184 208 / 44%), 0 0 0 1px rgb(149 184 211 / 38%);
+  --robi-lift: 0 8px 29px rgb(75 117 155 / 9%);
+  --robi-tint: linear-gradient(102deg, #d9e9fc, #eaf6ff);
+  --robi-canvas: linear-gradient(120deg, transparent 52%, rgb(255 255 255 / 55%) 60%, transparent 65%),
+    radial-gradient(ellipse at 92% 1%, #b7cfe3, transparent 42%),
+    radial-gradient(ellipse at 12% 86%, #dce9ff, transparent 42%), linear-gradient(118deg, #f7fbff 2%, #e6f0fa 56%, #c7ddeb 88%, #eef8fe);
+}
+.app-shell.creative-workspace {
+  background: var(--robi-canvas);
+  color: var(--text);
+}
+.app-shell.creative-workspace > .workspace {
+  background: transparent;
+}
+.app-shell.creative-workspace .project-rail {
+  border: 1px solid var(--robi-edge);
+  border-radius: 22px;
+  background: var(--robi-glass);
+  box-shadow: var(--robi-rim), var(--robi-lift);
+  backdrop-filter: blur(16px);
+}
+.app-shell .brand {
+  gap: 10px;
+  border-radius: 8px;
+}
+.app-shell .project-rail .rail-brand-row .brand-monogram {
+  display: block;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  object-fit: contain;
+}
+.app-shell .brand-copy strong, .app-shell .brand-copy small, .loading-brand strong {
+  font-family: var(--sans);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+.app-shell .brand-copy strong {
+  font-size: 21px;
+  font-weight: 720;
+  line-height: 1.1;
+  letter-spacing: -.045em;
+}
+.app-shell .brand-copy small {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: .03em;
+}
+.project-rail .rail-primary-navigation { margin-top: 33px; }
+.project-rail .rail-primary-navigation button {
+  min-height: 40px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.project-rail .rail-section-heading {
+  margin: 30px 0 4px;
+  padding: 0 11px 6px;
+  color: var(--muted);
+  font: 575 12px/1.5 var(--sans);
+  letter-spacing: 0;
+}
+.project-rail .rail-section-heading strong {
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.project-rail .project-item { min-height: 53px; border-radius: 8px; }
+.project-rail .project-item-copy strong { font-size: 13px; }
+.project-rail .project-item-copy small, .project-rail .project-item time {
+  font: 400 11px/1.35 var(--sans);
+}
+.project-rail .project-item-copy small { margin-top: 3px; }
+.project-rail .rail-footer .runtime-mini strong { font-size: 12px; font-weight: 550; }
+.project-rail .rail-footer .runtime-mini small { font: 400 11px/1.3 var(--sans); }
+.project-rail .rail-settings { font-size: 13px; }
+.project-rail .compact-project-list .compact-home,
+.project-rail .compact-project-list button[class*='tone-'] {
+  color: var(--text-soft);
+  background: var(--panel-hover);
+}
+.project-rail .compact-project-list button.is-active {
+  border-color: var(--line-strong);
+  box-shadow: none;
+}
+
+.project-rail .compact-brand-toggle { position: relative; }
+.project-rail .compact-brand-toggle .brand-toggle-icon { display: none; }
+.project-rail .compact-brand-toggle:is(:hover, :focus-visible) .brand-toggle-icon {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: block;
+  width: 17px;
+  height: 17px;
+  background: var(--panel);
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.project-rail .rail-primary-navigation button.is-active {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--robi-tint);
+  box-shadow: inset 0 1px 1px var(--robi-edge);
+}
+.project-rail .project-item {
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 7px;
+  padding: 5px 23px 5px 7px;
+}
+.rail-project-icon {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  object-fit: cover;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--panel-hover);
+  color: var(--text-soft);
+}
+.project-rail .project-item-meta {
+  position: absolute;
+  right: 4px;
+  top: 10px;
+}
+.project-rail .project-item time {
+  display: none;
+}
+.project-rail .project-item-row:focus-within .project-pin,
+.project-rail .project-item-row:hover .project-pin { visibility: hidden; }
+.project-rail .project-item-more { right: 0; width: 24px; min-width: 24px; }
+.project-rail .compact-project-list .compact-home,
+.project-rail .compact-project-list .compact-create {
+  background: transparent;
+  color: var(--text-soft);
+  border: 1px solid transparent;
+}
+.project-rail .compact-project-list :is(.compact-home,.compact-create):hover,
+.project-rail .compact-project-list .is-active {
+  background: var(--robi-tint);
+  border: 1px solid var(--line);
+}
+.project-rail .compact-project-list .project-icon-img {
+  width: 27px;
+  height: 27px;
+  border-radius: 7px;
+  object-fit: contain;
+}
+@media (min-width: 800px) {
+  .app-shell.view-home {
+    gap: clamp(16px, 2vw, 32px);
+    padding: 18px clamp(18px, 2.3vw, 40px) 18px 18px;
+  }
+  .app-shell.view-workbench {
+    gap: 24px;
+    padding: 22px clamp(18px, 2.3vw, 44px) 24px 22px;
+  }
+  .app-shell.view-home .project-rail.mode-dashboard:not(.is-collapsed) {
+    width: clamp(175px, 14vw, 216px);
+    min-width: clamp(175px, 14vw, 216px);
+    padding: 18px 10px 12px;
+  }
+  .app-shell.view-home .project-rail.mode-dashboard.is-collapsed,
+  .app-shell.view-workbench .project-rail.mode-workbench:not(.is-open) {
+    width: 60px;
+    min-width: 60px;
+    padding: 10px 5px;
+  }
+  .project-rail .rail-brand-row { padding-inline: 2px; }
+  .app-shell .compact-project-list { scrollbar-width: none; }
+}
+@media (max-width: 799px) {
+  .app-shell.creative-workspace { padding: 10px; }
+  .app-shell.creative-workspace .project-rail {
+    top: 10px;
+    bottom: 10px;
+    background-color: var(--panel);
+  }
+  .app-shell.creative-workspace .project-rail.is-open { left: 8px; }
+}

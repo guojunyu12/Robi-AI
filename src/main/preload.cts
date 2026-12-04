@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type {
   AgentEvent,
+  AntigravityAccountStatus,
   AppSettings,
   ApprovalAnswers,
   ApprovalDecision,
@@ -18,6 +19,7 @@ import type {
   MediaCapability,
   MediaProviderSetting,
   MediaProviderTestResult,
+  ModelOption,
   NoobiCrewMember,
   NoobiPackId,
   NoobiApi,
@@ -44,6 +46,10 @@ const api: NoobiApi = {
   refreshRuntime: () => ipcRenderer.invoke('noobi:runtime:refresh') as Promise<RuntimeStatus>,
   startLogin: () => ipcRenderer.invoke('noobi:runtime:login') as Promise<LoginStartResult>,
   logout: () => ipcRenderer.invoke('noobi:runtime:logout') as Promise<RuntimeStatus>,
+  getAntigravityAccount: () => ipcRenderer.invoke('noobi:antigravity:status') as Promise<AntigravityAccountStatus>,
+  listAntigravityModels: () => ipcRenderer.invoke('noobi:antigravity:models') as Promise<ModelOption[]>,
+  startAntigravityLogin: () => ipcRenderer.invoke('noobi:antigravity:login') as Promise<AntigravityAccountStatus>,
+  cancelAntigravityLogin: () => ipcRenderer.invoke('noobi:antigravity:cancel') as Promise<AntigravityAccountStatus>,
   chooseDirectory: () => ipcRenderer.invoke('noobi:dialog:directory') as Promise<string | null>,
   chooseProjectDirectory: () =>
     ipcRenderer.invoke('noobi:dialog:project-directory') as Promise<string | null>,

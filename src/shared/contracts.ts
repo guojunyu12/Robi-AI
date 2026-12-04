@@ -120,6 +120,14 @@ export interface ProjectIconData {
   updatedAt: string;
 }
 
+export type GameProvider = 'codex' | 'antigravity';
+
+export function gameProviderOrDefault(value: unknown): GameProvider {
+  if (value === undefined || value === 'codex') return 'codex';
+  if (value === 'antigravity') return value;
+  throw new Error('未知的游戏制作服务');
+}
+
 export interface ProjectRecord {
   id: string;
   name: string;
@@ -139,6 +147,7 @@ export interface ProjectRecord {
   noobiPackOverrideId: NoobiPackId | null;
   /** Null follows the app-wide crew. Members persist identity and role only. */
   noobiCrewOverride: NoobiCrewMember[] | null;
+  provider?: GameProvider;
   model: string | null;
   threadId: string | null;
   /** Version of the host dynamic-tool contract persisted on threadId. */
@@ -274,6 +283,7 @@ export interface BootstrapPayload {
 }
 
 export interface CreateProjectInput {
+  provider?: GameProvider;
   idea: string;
   projectDirectory: string;
   model?: string | null;
@@ -281,6 +291,7 @@ export interface CreateProjectInput {
 
 /** Main-only store input. Renderer creation requests never choose the engine or a parent directory. */
 export interface ProjectStoreCreateInput {
+  provider?: GameProvider;
   name: string;
   idea: string;
   /** Legacy/internal path: the store creates a unique child directory below this parent. */
@@ -293,6 +304,7 @@ export interface ProjectStoreCreateInput {
 }
 
 export interface RunProjectInput {
+  provider?: GameProvider;
   projectId: string;
   prompt: string;
   model?: string | null;
@@ -543,11 +555,21 @@ export interface LoginStartResult {
   userCode?: string;
 }
 
+export interface AntigravityAccountStatus {
+  state: 'unavailable' | 'signed-out' | 'waiting' | 'signed-in' | 'error';
+  binaryPath: string | null;
+  detail: string | null;
+}
+
 export interface NoobiApi {
   bootstrap(): Promise<BootstrapPayload>;
   refreshRuntime(): Promise<RuntimeStatus>;
   startLogin(): Promise<LoginStartResult>;
   logout(): Promise<RuntimeStatus>;
+  getAntigravityAccount(): Promise<AntigravityAccountStatus>;
+  listAntigravityModels(): Promise<ModelOption[]>;
+  startAntigravityLogin(): Promise<AntigravityAccountStatus>;
+  cancelAntigravityLogin(): Promise<AntigravityAccountStatus>;
   chooseDirectory(): Promise<string | null>;
   chooseProjectDirectory(): Promise<string | null>;
   /** Files stay opaque in Renderer; Preload resolves their native paths for Main. */

@@ -11,16 +11,19 @@ import {
   LogIn,
   LogOut,
   Monitor,
+  Orbit,
   Palette,
   RefreshCw,
   Save,
   Settings2,
   SquareTerminal,
   SunMoon,
+  X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import type {
+  AntigravityAccountStatus,
   AppSettings,
   LoginStartResult,
   RuntimeStatus,
@@ -46,7 +49,7 @@ import {
   useExtensionSettings,
 } from './SettingsExtensions';
 
-export type SettingsSection = 'account' | 'environment' | 'media' | 'defaults' | 'noobi' | 'skills' | 'mcp' | 'prompts' | 'appearance';
+export type SettingsSection = 'account' | 'antigravity' | 'environment' | 'media' | 'defaults' | 'noobi' | 'skills' | 'mcp' | 'prompts' | 'appearance';
 
 interface SettingsModalProps {
   value: AppSettings;
@@ -59,10 +62,11 @@ interface SettingsModalProps {
 
 const SECTIONS = [
   { id: 'account', label: 'Codex 账户', detail: '登录与运行时', icon: KeyRound },
+  { id: 'antigravity', label: 'Antigravity 账户', detail: 'Google 登录', icon: Orbit },
   { id: 'environment', label: '环境管理', detail: 'Node、Codex、Godot', icon: Cpu },
   { id: 'media', label: '媒体 API', detail: '图像、音频、3D', icon: Boxes },
   { id: 'defaults', label: '项目默认值', detail: '目录、模型、推理', icon: Settings2 },
-  { id: 'noobi', label: 'Noobi 工坊', detail: '伙伴形象与场景', icon: Palette },
+  { id: 'noobi', label: 'Robi 工坊', detail: '伙伴形象与场景', icon: Palette },
   { id: 'skills', label: 'Skills', detail: 'Agent 专业能力', icon: FileCode2 },
   { id: 'mcp', label: 'MCP Servers', detail: '工具与数据连接', icon: Cable },
   { id: 'prompts', label: '提示词', detail: '分角色模板', icon: FileText },
@@ -177,10 +181,9 @@ export function SettingsModal({
 
   return (
     <Modal
-      eyebrow="SYSTEM / CONTROL CENTER"
+      eyebrow=""
       title="设置"
-      description="配置 Agent 运行时、媒体服务、扩展能力和制作规范。"
-      className="settings-modal"
+      className="settings-modal studio-settings"
       onClose={busy || promptBusy ? undefined : closeSettings}
       footer={
         <>
@@ -201,6 +204,7 @@ export function SettingsModal({
               <button
                 type="button"
                 key={item.id}
+                data-section={item.id}
                 className={section === item.id ? 'is-active' : ''}
                 aria-current={section === item.id ? 'page' : undefined}
                 disabled={promptBusy}
@@ -228,6 +232,8 @@ export function SettingsModal({
             />
           ) : null}
 
+          {section === 'antigravity' ? <AntigravityAccountSettings /> : null}
+
           {section === 'environment' ? <EnvironmentSettings onMessage={setMessage} /> : null}
 
           {section === 'media' ? <MediaApiSettings controller={extensions} /> : null}
@@ -253,7 +259,7 @@ export function SettingsModal({
                   </div>
                 </label>
                 <label>
-                  <span>默认模型</span>
+                  <span>Codex 默认模型</span>
                   <select
                     value={draft.defaultModel ?? ''}
                     onChange={(event) => {
@@ -272,7 +278,7 @@ export function SettingsModal({
                   </select>
                 </label>
                 <label>
-                  <span>默认推理强度</span>
+                  <span>Codex 默认推理强度</span>
                   <select
                     value={draft.defaultEffort}
                     onChange={(event) => setDraft((current) => ({ ...current, defaultEffort: event.target.value }))}
@@ -289,9 +295,9 @@ export function SettingsModal({
           {section === 'noobi' ? (
             <section>
               <SettingsHeading
-                eyebrow="NOOBI WORKSHOP"
+                eyebrow="Robi 工坊"
                 title="选择默认搭档与工作场景"
-                description="默认先由一位 Noobi 在一个单人工作室中陪你制作；多人编队与多人场景放在下方，按需启用。"
+                description="默认先由一位 Robi 在一个单人工作室中陪你制作；多人编队与多人场景放在下方，按需启用。"
               />
 
               <section
@@ -315,7 +321,7 @@ export function SettingsModal({
                     <div>
                       <small>SOLO PARTNER</small>
                       <strong id="noobi-character-step-title">先选择一位默认角色</strong>
-                      <p>这位 Noobi 会独自出现在制作预览里，并跟随 Agent 的阶段行动。</p>
+                      <p>这位 Robi 会独自出现在制作预览里，并跟随 Agent 的阶段行动。</p>
                     </div>
                   </header>
                   <NoobiPackPicker
@@ -457,7 +463,7 @@ function AccountSettings({
       <SettingsHeading
         eyebrow="CODEX APP SERVER"
         title="运行时与账户"
-        description="Noobi 通过官方 App Server 使用 Codex；认证在系统浏览器中完成。"
+        description="Robi AI 通过官方 App Server 使用 Codex；认证在系统浏览器中完成。"
         action={
           <button className="secondary-button compact" type="button" disabled={busy} onClick={onRefresh}>
             <RefreshCw size={13} className={busy ? 'spin' : ''} /> 刷新
@@ -470,23 +476,23 @@ function AccountSettings({
           <span className={`runtime-dot state-${runtime.state}`} />
           <div>
             <strong>{runtimeLabel(runtime)}</strong>
-            <small>{runtime.version ?? 'VERSION UNKNOWN'}</small>
+            <small>{runtime.version ?? '版本未知'}</small>
           </div>
         </div>
         {runtime.error ? <p className="runtime-error">{runtime.error}</p> : null}
         <dl>
-          <div><dt>Binary</dt><dd>{runtime.binaryPath ?? '尚未定位'}</dd></div>
-          <div><dt>Codex Home</dt><dd>{runtime.codexHome ?? '尚未启动'}</dd></div>
-          <div><dt>Models</dt><dd>{runtime.models.length}</dd></div>
-          <div><dt>Image route</dt><dd>{runtime.capabilities.externalImageGeneration ? '外部 API 优先' : runtime.capabilities.imageGeneration ? 'Codex ImageGen' : '当前不可用'}</dd></div>
-          <div><dt>Media tools</dt><dd>{runtime.state === 'ready' ? '素材库 / 音效已接入' : '等待运行时'}</dd></div>
+          <div><dt>程序路径</dt><dd>{runtime.binaryPath ?? '尚未定位'}</dd></div>
+          <div><dt>数据目录</dt><dd>{runtime.codexHome ?? '尚未启动'}</dd></div>
+          <div><dt>可选模型</dt><dd>{runtime.models.length}</dd></div>
+          <div><dt>图像生成</dt><dd>{runtime.capabilities.externalImageGeneration ? '外部 API 优先' : runtime.capabilities.imageGeneration ? 'Codex ImageGen' : '当前不可用'}</dd></div>
+          <div><dt>媒体工具</dt><dd>{runtime.state === 'ready' ? '素材库 / 音效已接入' : '等待运行时'}</dd></div>
         </dl>
       </div>
 
       <div className="account-card">
         <div className="account-icon"><SquareTerminal size={20} /></div>
         <div className="account-copy">
-          <span>CHATGPT / CODEX ACCOUNT</span>
+          <span>ChatGPT / Codex 账户</span>
           <strong>{runtime.account?.email ?? '尚未登录'}</strong>
           <small>{runtime.account?.planType ?? runtime.account?.type ?? '使用 ChatGPT 账号授权 Codex'}</small>
         </div>
@@ -513,6 +519,116 @@ function AccountSettings({
               </a>
             ) : (
               <span>系统浏览器已打开，请在那里完成授权。</span>
+            )}
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+const ANTIGRAVITY_ACCOUNT_LABELS: Record<AntigravityAccountStatus['state'], string> = {
+  unavailable: '未找到 Antigravity CLI',
+  'signed-out': '尚未登录',
+  waiting: '等待 Google 授权',
+  'signed-in': '已登录',
+  error: '账户检查失败',
+};
+
+function AntigravityAccountSettings() {
+  const [account, setAccount] = useState<AntigravityAccountStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (busy || (account && account.state !== 'waiting')) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void window.noobi.getAntigravityAccount().then((result) => {
+        if (active) {
+          setAccount(result);
+          setError('');
+        }
+      }).catch((reason) => {
+        if (active) setError(toMessage(reason));
+      });
+    }, account ? 1500 : 0);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [account, busy]);
+
+  async function update(request: () => Promise<AntigravityAccountStatus>) {
+    setBusy(true);
+    setError('');
+    try {
+      setAccount(await request());
+    } catch (reason) {
+      setError(toMessage(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const state = account?.state;
+  const label = state ? ANTIGRAVITY_ACCOUNT_LABELS[state] : error ? '账户状态未知' : '正在检查账户…';
+  return (
+    <section>
+      <SettingsHeading
+        eyebrow="GOOGLE ANTIGRAVITY"
+        title="Antigravity 账户"
+        description="使用本机 Antigravity CLI 登录 Google 账户，即可在游戏制作时选择 Antigravity 模型。"
+        action={
+          <button className="secondary-button compact" type="button" disabled={busy}
+            onClick={() => void update(window.noobi.getAntigravityAccount)}>
+            <RefreshCw size={13} /> 刷新
+          </button>
+        }
+      />
+
+      <div className="account-card">
+        <div className="account-icon"><Orbit size={20} /></div>
+        <div className="account-copy">
+          <span>GOOGLE ACCOUNT</span>
+          <strong role="status">{label}</strong>
+          {account?.binaryPath ? <small title={account.binaryPath}>{account.binaryPath}</small> : null}
+        </div>
+        {state === 'signed-out' || (state === 'error' && account?.binaryPath) ? (
+          <button className="primary-button compact" type="button" disabled={busy}
+            onClick={() => void update(window.noobi.startAntigravityLogin)}>
+            <LogIn size={13} /> 使用 Google 登录
+          </button>
+        ) : null}
+        {state === 'waiting' ? (
+          <button className="secondary-button compact" type="button" disabled={busy}
+            onClick={() => void update(window.noobi.cancelAntigravityLogin)}>
+            <X size={13} /> 取消登录
+          </button>
+        ) : null}
+      </div>
+
+      {error || account?.detail ? (
+        <p className={error || state === 'error' ? 'runtime-error' : 'settings-feedback'} role="status">
+          {error || account?.detail}
+        </p>
+      ) : null}
+
+      {state === 'unavailable' || state === 'waiting' || state === 'signed-in' ? (
+        <div className="login-instructions">
+          <Monitor size={17} />
+          <div>
+            {state === 'unavailable' ? (
+              <>
+                <strong>安装 Antigravity CLI 后，点击刷新。</strong>
+                <a href="https://antigravity.google/docs/cli/getting-started" target="_blank" rel="noreferrer">
+                  查看官方安装指南 <ExternalLink size={12} />
+                </a>
+              </>
+            ) : state === 'waiting' ? (
+              <strong>请在系统浏览器中完成 Google 登录，完成后此处会自动更新。</strong>
+            ) : (
+              <strong>要退出共享账户，在 Antigravity CLI 中输入 <kbd>/logout</kbd>。</strong>
             )}
           </div>
         </div>

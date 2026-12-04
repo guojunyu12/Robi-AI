@@ -27,7 +27,7 @@ const frameAssets = import.meta.glob(
 function frameSource(packId: NoobiPackId, filename: string): string {
   const key = `./assets/noobi-packs/${packId}/frames/${filename}`;
   const source = frameAssets[key];
-  if (!source) throw new Error(`Missing Noobi animation frame: ${key}`);
+  if (!source) throw new Error(`缺少 Robi 动画帧：${key}`);
   return source;
 }
 

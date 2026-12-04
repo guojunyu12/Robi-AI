@@ -1,22 +1,23 @@
 import {
-  ArrowUp,
+  ArrowLeft,
   ArrowRight,
-  Bot,
+  ArrowUpRight,
+  ChevronRight,
   FileText,
   Gamepad2,
   ImagePlus,
   Menu,
   Moon,
   Paperclip,
+  PanelsTopLeft,
   Settings,
-  Sparkles,
-  Square,
+  PencilLine,
+  LoaderCircle,
   Sun,
   X,
 } from 'lucide-react';
 import {
   useEffect,
-  useMemo,
   useRef,
   useState,
   type DragEvent,
@@ -25,41 +26,48 @@ import {
 
 import type {
   AppSettings,
+  GameProvider,
   ModelOption,
   ProjectRecord,
   RuntimeStatus,
 } from '../../shared/contracts';
+import studioHero from '../assets/robi-studio-hero.webp';
 import { formatRelative, PROJECT_STATUS_LABELS } from '../ui';
 import { ModelPicker } from './ModelPicker';
+import { AntigravityModelNotice, GameProviderPicker, useGameModels } from './GameProviderPicker';
 import { ProjectIconImage } from './ProjectIcon';
 import { RotatingIdeaInput } from './RotatingIdeaInput';
+import './home-gallery.css';
 
-const IDEA_STARTERS = [
+const GAME_IDEAS = [
   {
-    label: '平台动作',
-    prompt: '制作一个横版平台动作游戏，拥有流畅移动、冲刺、收集目标和可立即重玩的完整关卡。',
+    id: 'cloud-glider',
+    title: '云海滑翔',
+    summary: '驾驶橙色滑翔机，穿过层层云雾收集风环。',
+    cover: new URL('../assets/robi-covers/cloud-glider.webp', import.meta.url).href,
+    prompt: '我想做一个轻快的飞行游戏。玩家驾驶橙色滑翔机在云海里穿行，用方向键控制高度和方向，连续穿过风环获得加分。让气流和云层慢慢变化，完成航程后可以再飞一次，挑战自己的纪录。',
   },
   {
-    label: '射击',
-    prompt: '制作一个俯视角生存射击游戏，包含武器切换、敌人波次、受击反馈和完整胜负循环。',
+    id: 'deep-sea',
+    title: '深海寻光',
+    summary: '开着小潜艇，跟随水母的微光探索海底。',
+    cover: new URL('../assets/robi-covers/deep-sea.webp', import.meta.url).href,
+    prompt: '我想做一个宁静的深海探索游戏。玩家开着一艘小潜艇，在海底洞穴中找寻发光水母，用灯光记录不同颜色的水母。避开岩壁，在氧气用完前回到基地，带回自己的海洋图鉴。',
   },
   {
-    label: '竞速',
-    prompt: '制作一个有漂移、计时、检查点和对手车辆的街机竞速游戏。',
-  },
-  {
-    label: 'RPG',
-    prompt: '制作一个小型动作 RPG，包含探索、战斗、装备成长、任务目标和 Boss 战。',
-  },
-  {
-    label: '卡牌',
-    prompt: '制作一个卡牌策略游戏，卡牌拥有独立素材、出牌动效、回合反馈和可完成的一局。',
-  },
-  {
-    label: '3D 冒险',
-    prompt: '制作一个第三人称 3D 冒险游戏，包含移动、镜头、交互、敌人和完整目标。',
+    id: 'moon-courier',
+    title: '月面快递',
+    summary: '驾驶月球车越过陨石坑，把包裹送到月球站。',
+    cover: new URL('../assets/robi-covers/moon-courier.webp', import.meta.url).href,
+    prompt: '做一个低重力快递游戏。玩家开着月球车，在起伏的月面运送包裹，用加速、刹车和平衡车身越过陨石坑。把货物完好送到下一个月球站，结算用时和包裹完好率。',
   },
 ] as const;
+
+type IdeaKey = (typeof GAME_IDEAS)[number]['id'] | 'custom';
+interface IdeaDraft {
+  idea?: string;
+  attachments?: File[];
+}
 
 const IMAGE_ACCEPT = '.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp';
 const FILE_ACCEPT = '.pdf,.md,.txt,.json,.csv,.wav,.mp3,.ogg,.glb';
@@ -68,9 +76,14 @@ const MAX_HOME_ATTACHMENTS = 20;
 
 export interface HomeLaunchInput {
   idea: string;
+  provider: GameProvider;
   model: string | null;
   effort: string | null;
   attachments: readonly File[];
+}
+
+export interface HomeNavigation {
+  destination: 'gallery' | 'custom';
 }
 
 interface HomeDashboardProps {
@@ -80,11 +93,12 @@ interface HomeDashboardProps {
   models: readonly ModelOption[];
   imageGenerationAvailable: boolean;
   busy: boolean;
-  focusSignal: number;
+  settingsOpen: boolean;
+  navigation: HomeNavigation;
   onLaunch: (input: HomeLaunchInput) => Promise<void>;
   onOpenProject: (project: ProjectRecord) => void;
   onOpenRail: () => void;
-  onOpenSettings: (section?: 'account' | 'environment' | 'media') => void;
+  onOpenSettings: (section?: 'account' | 'antigravity' | 'environment' | 'media') => void;
   onToggleTheme: () => void;
 }
 
@@ -95,64 +109,67 @@ export function HomeDashboard({
   models,
   imageGenerationAvailable,
   busy,
-  focusSignal,
+  settingsOpen,
+  navigation,
   onLaunch,
   onOpenProject,
   onOpenRail,
   onOpenSettings,
   onToggleTheme,
 }: HomeDashboardProps) {
-  const [idea, setIdea] = useState('');
-  const [attachments, setAttachments] = useState<File[]>([]);
+  const [editing, setEditing] = useState<IdeaKey | null>(null);
+  const [drafts, setDrafts] = useState<Partial<Record<IdeaKey, IdeaDraft>>>({});
+  const picked = GAME_IDEAS.find((item) => item.id === editing);
+  const draft = editing ? drafts[editing] : undefined;
+  const idea = draft?.idea ?? picked?.prompt ?? '';
+  const attachments = draft?.attachments ?? [];
+  const recentProjects = [...projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 6);
   const [attachmentNotice, setAttachmentNotice] = useState('');
   const [dragActive, setDragActive] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const ideaInputRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
-  const [model, setModel] = useState(
-    settings.defaultModel ?? models.find((item) => item.isDefault)?.model ?? models[0]?.model ?? '',
-  );
-  const [effort, setEffort] = useState(settings.defaultEffort);
-  const activeModel = useMemo(
-    () => models.find((item) => item.model === model) ?? models[0] ?? null,
-    [model, models],
-  );
-  const accountName = accountDisplayName(runtime);
-  const runtimeReady = runtime.state === 'ready' && Boolean(runtime.account);
-  const launchReady = runtimeReady && imageGenerationAvailable && idea.trim().length > 0 && !busy;
+  const selection = useGameModels(models, settings, settingsOpen);
+  const { provider, activeModel, effort } = selection;
+  const codex = provider === 'codex';
+  const runtimeReady = codex ? runtime.state === 'ready' && Boolean(runtime.account) : Boolean(activeModel);
+  const launchReady = runtimeReady && (!codex || imageGenerationAvailable) && idea.trim().length > 0 && !busy;
 
   useEffect(() => {
-    if (models.length === 0) {
-      setModel('');
-      return;
-    }
-    if (!models.some((item) => item.model === model)) {
-      setModel(settings.defaultModel ?? models.find((item) => item.isDefault)?.model ?? models[0]?.model ?? '');
-    }
-  }, [model, models, settings.defaultModel]);
+    setEditing(navigation.destination === 'custom' ? 'custom' : null);
+    setAttachmentNotice('');
+    setDragActive(false);
+    dragDepth.current = 0;
+  }, [navigation]);
 
   useEffect(() => {
-    if (focusSignal === 0) return;
-    ideaInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    ideaInputRef.current?.focus({ preventScroll: true });
-  }, [focusSignal]);
+    scrollRef.current?.scrollTo(0, 0);
+    if (editing) ideaInputRef.current?.focus({ preventScroll: true });
+  }, [editing, navigation]);
 
-  useEffect(() => {
-    if (!activeModel) return;
-    if (!activeModel.efforts.includes(effort)) {
-      setEffort(
-        activeModel.efforts.includes(settings.defaultEffort)
-          ? settings.defaultEffort
-          : activeModel.defaultEffort,
-      );
+  function changeDraft(changes: IdeaDraft) {
+    if (!editing) return;
+    setDrafts((current) => ({ ...current, [editing]: { ...current[editing], ...changes } }));
+  }
+
+  function selectIdea(key: IdeaKey | null) {
+    if (!key && editing) {
+      const trigger = editing === 'custom' ? '[data-action="custom-idea"]' : `[data-idea="${editing}"]`;
+      window.requestAnimationFrame(() => scrollRef.current?.querySelector<HTMLButtonElement>(trigger)?.focus());
     }
-  }, [activeModel, effort, settings.defaultEffort]);
+    setEditing(key);
+    setAttachmentNotice('');
+    setDragActive(false);
+    dragDepth.current = 0;
+  }
 
   async function submit() {
     if (!launchReady) return;
     await onLaunch({
       idea: idea.trim(),
+      provider,
       model: activeModel?.model ?? null,
       effort: effort || null,
       attachments,
@@ -172,7 +189,7 @@ export function HomeDashboard({
       known.add(key);
       added.push(file);
     }
-    if (added.length > 0) setAttachments((current) => [...current, ...added]);
+    if (added.length > 0) changeDraft({ attachments: [...attachments, ...added] });
     const messages = [
       added.length > 0 ? `已添加 ${added.length} 个附件` : '',
       unsupportedCount > 0 ? `忽略 ${unsupportedCount} 个不支持的文件` : '',
@@ -183,7 +200,7 @@ export function HomeDashboard({
 
   function removeAttachment(file: File) {
     const key = attachmentKey(file);
-    setAttachments((current) => current.filter((item) => attachmentKey(item) !== key));
+    changeDraft({ attachments: attachments.filter((item) => attachmentKey(item) !== key) });
     setAttachmentNotice('');
   }
 
@@ -215,204 +232,204 @@ export function HomeDashboard({
   }
 
   return (
-    <section className="home-dashboard">
-      <header className="home-toolbar">
-        <button
-          className="home-mobile-menu"
-          type="button"
-          aria-label="打开导航"
-          onClick={onOpenRail}
-        >
-          <Menu size={18} />
+    <section className="home-dashboard robi-gallery">
+      <header className="gallery-bar">
+        <button className="home-mobile-menu" type="button" aria-label="打开导航" onClick={onOpenRail}>
+          <Menu size={19} />
         </button>
-        <div className="home-toolbar-actions">
+        <span className="gallery-bar-title"><PanelsTopLeft size={17} aria-hidden="true" />{editing ? '新建游戏' : '创作空间'}</span>
+        <div className="gallery-bar-actions">
           <button type="button" aria-label="切换主题" title="切换主题" onClick={onToggleTheme}>
-            {settings.theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+            {settings.theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
           </button>
           <button type="button" aria-label="设置" title="设置" onClick={() => onOpenSettings()}>
-            <Settings size={17} />
+            <Settings size={18} />
           </button>
         </div>
       </header>
 
-      <div className="home-scroll">
-        <section className="home-hero" aria-labelledby="home-title">
-          <div className="home-hero-content">
-            <span className={`home-loop-status ${runtimeReady ? 'is-ready' : 'is-attention'}`}>
-              <i /> {runtimeReady ? 'LOOP MODE 已就绪' : '完成运行时设置后开始'} <ArrowRight size={13} />
-            </span>
-            <h1 id="home-title">今天想做什么游戏，{accountName}？</h1>
-            <p>描述玩法、美术和你最在意的体验。Noobi 会持续制作、试玩、评测和修复，直到得到可交付成品。</p>
-
-            <div
-              className={`home-prompt-card${dragActive ? ' is-dragging' : ''}`}
-              onDragEnter={handleDragEnter}
-              onDragOver={(event) => {
-                if (!event.dataTransfer.types.includes('Files')) return;
-                event.preventDefault();
-                event.dataTransfer.dropEffect = 'copy';
-              }}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-            >
-              <input
-                ref={imageInputRef}
-                className="sr-only"
-                type="file"
-                accept={IMAGE_ACCEPT}
-                multiple
-                tabIndex={-1}
-                onChange={(event) => {
-                  addAttachments(Array.from(event.target.files ?? []));
-                  event.target.value = '';
-                }}
-              />
-              <input
-                ref={fileInputRef}
-                className="sr-only"
-                type="file"
-                accept={FILE_ACCEPT}
-                multiple
-                tabIndex={-1}
-                onChange={(event) => {
-                  addAttachments(Array.from(event.target.files ?? []));
-                  event.target.value = '';
-                }}
-              />
-              <RotatingIdeaInput
-                ref={ideaInputRef}
-                value={idea}
-                busy={busy}
-                onChange={(event) => setIdea(event.target.value)}
-                onKeyDown={handlePromptKeyDown}
-              />
-              {attachments.length > 0 ? (
-                <div className="home-attachment-list" aria-label="已添加的参考附件">
-                  {attachments.map((file) => (
-                    <div className="home-attachment" key={attachmentKey(file)}>
-                      <AttachmentPreview file={file} />
-                      <span>
-                        <strong title={file.name}>{file.name}</strong>
-                        <small>{formatFileSize(file.size)}</small>
+      <div className="gallery-scroll" ref={scrollRef}>
+        <div className="gallery-content">
+          {!editing ? (
+            <>
+              <section className="gallery-ideas" aria-labelledby="home-title">
+                <div className="gallery-intro">
+                  <img className="gallery-hero-art" src={studioHero} alt="" />
+                  <div className="gallery-hero-copy">
+                    <div className="gallery-wordmark" aria-hidden="true">ROBI AI</div>
+                    <h1 id="home-title">挑一个游戏，改成自己的</h1>
+                    <p>选一个喜欢的点子，再改玩法、角色或目标。</p>
+                    <button className="gallery-secondary" type="button" data-action="custom-idea" onClick={() => selectIdea('custom')}>
+                      <PencilLine size={16} /> 自己写个点子
+                    </button>
+                  </div>
+                </div>
+                <h2 className="gallery-section-title">游戏点子</h2>
+                <div className="gallery-cards">
+                  {GAME_IDEAS.map((item) => (
+                    <button type="button" key={item.id} data-idea={item.id} className="gallery-card"
+                      aria-label={`改编游戏点子：${item.title}`} onClick={() => selectIdea(item.id)}>
+                      <span className="gallery-card-art"><img src={item.cover} alt="" /></span>
+                      <span className="gallery-card-copy">
+                        <span className="gallery-card-line"><strong>{item.title}</strong><span className="gallery-card-arrow"><ArrowUpRight size={16} /></span></span>
+                        <span className="gallery-card-summary">{item.summary}</span>
                       </span>
-                      <button
-                        type="button"
-                        aria-label={`移除 ${file.name}`}
-                        disabled={busy}
-                        onClick={() => removeAttachment(file)}
-                      >
-                        <X size={13} />
-                      </button>
-                    </div>
+                    </button>
                   ))}
                 </div>
-              ) : null}
-              {attachmentNotice ? <div className="home-attachment-notice" role="status">{attachmentNotice}</div> : null}
-              <div className="home-prompt-controls">
-                <div className="home-attachment-actions">
+              </section>
+              <section className="gallery-recent" aria-labelledby="recent-projects-title">
+                <h2 id="recent-projects-title" className="gallery-section-title">最近的游戏</h2>
+                {projects.length > 0 ? (
+                  <div className="gallery-projects">
+                    {recentProjects.map((project) => (
+                      <button key={project.id} data-project-id={project.id} type="button" className="gallery-project"
+                        onClick={() => onOpenProject(project)}>
+                        <span className="gallery-project-icon">{project.icon
+                          ? <ProjectIconImage project={project} className="project-icon-img" /> : <Gamepad2 size={21} />}</span>
+                        <span className="gallery-project-copy">
+                          <strong className="gallery-project-name">{project.name}</strong>
+                          <small>{project.engine === 'godot' ? 'Godot 4' : '网页游戏'}</small>
+                        </span>
+                        <span className="gallery-project-status"><i className={`status-dot status-${project.status}`} />{PROJECT_STATUS_LABELS[project.status]}</span>
+                        <time dateTime={project.updatedAt}>{formatRelative(project.updatedAt)}</time>
+                        <ChevronRight size={16} />
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="gallery-project-empty">
+                    <span className="gallery-project-icon"><Gamepad2 size={21} /></span>
+                    <p>还没有游戏。开始制作后，可以在这里继续。</p>
+                  </div>
+                )}
+              </section>
+            </>
+          ) : (
+            <section className="gallery-editor" aria-labelledby="editor-title">
+              <button className="gallery-back" type="button" disabled={busy} onClick={() => selectIdea(null)}>
+                <ArrowLeft size={16} /> 返回游戏点子
+              </button>
+              <div className="gallery-edit-heading">
+                {picked ? <img src={picked.cover} alt="" /> : null}
+                <div>
+                  <h1 id="editor-title">{picked ? picked.title : '写下你的游戏点子'}</h1>
+                  <p>{picked ? '这个点子已经填好了。改成你喜欢的玩法，然后开始制作。' : '想让玩家扮演谁，做些什么？先用几句话说说看。'}</p>
+                </div>
+              </div>
+              <div className={`gallery-compose${dragActive ? ' is-dragging' : ''}`}
+                onDragEnter={handleDragEnter}
+                onDragOver={(event) => {
+                  if (!event.dataTransfer.types.includes('Files')) return;
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = 'copy';
+                }}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+              >
+                <label className="gallery-field-label" htmlFor="gallery-idea-input">游戏创意</label>
+                <input
+                  ref={imageInputRef}
+                  className="sr-only"
+                  type="file"
+                  accept={IMAGE_ACCEPT}
+                  multiple
+                  tabIndex={-1}
+                  onChange={(event) => {
+                    addAttachments(Array.from(event.target.files ?? []));
+                    event.target.value = '';
+                  }}
+                />
+                <input
+                  ref={fileInputRef}
+                  className="sr-only"
+                  type="file"
+                  accept={FILE_ACCEPT}
+                  multiple
+                  tabIndex={-1}
+                  onChange={(event) => {
+                    addAttachments(Array.from(event.target.files ?? []));
+                    event.target.value = '';
+                  }}
+                />
+                <RotatingIdeaInput
+                  ref={ideaInputRef}
+                  id="gallery-idea-input"
+                  aria-label="游戏创意"
+                  value={idea}
+                  busy={busy}
+                  onChange={(event) => changeDraft({ idea: event.target.value })}
+                  onKeyDown={handlePromptKeyDown}
+                />
+                {attachments.length > 0 ? (
+                  <div className="home-attachment-list" aria-label="已添加的参考附件">
+                    {attachments.map((file) => (
+                      <div className="home-attachment" key={attachmentKey(file)}>
+                        <AttachmentPreview file={file} />
+                        <span>
+                          <strong title={file.name}>{file.name}</strong>
+                          <small>{formatFileSize(file.size)}</small>
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`移除 ${file.name}`}
+                          disabled={busy}
+                          onClick={() => removeAttachment(file)}
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                {attachmentNotice ? <div className="home-attachment-notice" role="status">{attachmentNotice}</div> : null}
+                <div className="gallery-attachments">
                   <button type="button" disabled={busy} onClick={() => imageInputRef.current?.click()}>
-                    <ImagePlus size={15} /> 图片
+                    <ImagePlus size={16} /> 添加图片
                   </button>
                   <button type="button" disabled={busy} onClick={() => fileInputRef.current?.click()}>
-                    <Paperclip size={15} /> 文件
+                    <Paperclip size={16} /> 添加文件
                   </button>
                 </div>
-                <ModelPicker
-                  models={models}
-                  value={activeModel?.model ?? ''}
-                  effort={effort}
-                  defaultModel={settings.defaultModel}
-                  defaultEffort={settings.defaultEffort}
-                  disabled={busy}
-                  onChange={setModel}
-                  onEffortChange={setEffort}
-                />
-                <span className="home-prompt-spacer" aria-hidden="true" />
-                <span className="home-engine-advisor" title="Agent 会根据玩法、维度、动画和物理需求自动选择 Web 或 Godot">
-                  <Bot size={15} /> 引擎由 Agent 判断
-                </span>
-                <button
-                  className="home-create-button"
-                  type="button"
-                  aria-label={busy ? '正在创建游戏' : '发送游戏创意'}
-                  disabled={!launchReady}
-                  title={!runtimeReady
-                    ? '请先让 Codex 运行时就绪并完成登录'
-                    : !imageGenerationAvailable
-                      ? '请先配置图像服务或修复 Codex ImageGen'
-                      : idea.trim() ? '创建项目并启动 Agent' : '先描述游戏创意'}
-                  onClick={() => void submit()}
-                >
-                  {busy
-                    ? <Square size={12} fill="currentColor" />
-                    : <ArrowUp size={20} strokeWidth={2.2} />}
-                </button>
-              </div>
-              {dragActive ? (
-                <div className="home-attachment-drop" role="status">
-                  <Paperclip size={22} />
-                  <strong>松开即可添加到游戏需求</strong>
-                  <span>支持图片、PDF、文本、音频和 GLB</span>
+                <div className="gallery-launch-row">
+                  <div className="gallery-model-controls">
+                    <GameProviderPicker value={provider} onChange={selection.setProvider} disabled={busy} />
+                    <ModelPicker
+                      models={selection.models}
+                      value={activeModel?.model ?? ''}
+                      effort={effort}
+                      defaultModel={codex ? settings.defaultModel : null}
+                      defaultEffort={codex ? settings.defaultEffort : activeModel?.defaultEffort}
+                      disabled={busy}
+                      onChange={selection.setModel}
+                      onEffortChange={selection.setEffort}
+                    />
+                  </div>
+                  <button className="gallery-start" data-action="start-game" type="button" disabled={!launchReady}
+                    onClick={() => void submit()}>
+                    {busy ? <><LoaderCircle className="spin" size={16} /> 正在创建</> : <>开始制作 <ArrowRight size={16} /></>}
+                  </button>
                 </div>
-              ) : null}
-            </div>
-
-            <div className="home-idea-starters" aria-label="游戏创意快捷选项">
-              {IDEA_STARTERS.map((starter) => (
-                <button key={starter.label} type="button" onClick={() => setIdea(starter.prompt)}>
-                  {starter.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="home-projects" aria-labelledby="recent-projects-title">
-          <header>
-            <div>
-              <span>YOUR GAMES</span>
-              <h2 id="recent-projects-title">继续最近的制作</h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setIdea('');
-                ideaInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                ideaInputRef.current?.focus({ preventScroll: true });
-              }}
-            >
-              写一个新创意 <ArrowRight size={14} />
-            </button>
-          </header>
-          {projects.length > 0 ? (
-            <div className="home-project-grid">
-              {projects.slice(0, 6).map((project, index) => (
-                <button key={project.id} type="button" onClick={() => onOpenProject(project)}>
-                  <span className={`home-project-art art-${index % 4}`}>
-                    {project.icon ? (
-                      <ProjectIconImage project={project} className="project-icon-img" />
-                    ) : (
-                      <Gamepad2 size={22} />
-                    )}
-                    <i className={`status-dot status-${project.status}`} />
-                  </span>
-                  <span className="home-project-copy">
-                    <strong>{project.name}</strong>
-                    <small>{project.engine === 'godot' ? 'GODOT 4' : 'WEB'} · {PROJECT_STATUS_LABELS[project.status]}</small>
-                    <time dateTime={project.updatedAt}>{formatRelative(project.updatedAt)}</time>
-                  </span>
-                  <ArrowRight size={15} />
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="home-project-empty">
-              <Sparkles size={20} />
-              <strong>第一个游戏会出现在这里</strong>
-              <span>从上面的一句话开始，Noobi 会建立完整工程。</span>
-            </div>
+                {codex && (!runtimeReady || !imageGenerationAvailable) ? (
+                  <div className="gallery-gate" role="status">
+                    <span>{!runtimeReady ? '连接 Codex 账户后即可开始。' : 'Codex 需要可用的图像服务才能开始制作。'}</span>
+                    <button type="button" onClick={() => onOpenSettings(!runtimeReady ? 'account' : 'media')}>
+                      {!runtimeReady ? '账户设置' : '图像设置'} <ArrowRight size={13} />
+                    </button>
+                  </div>
+                ) : null}
+                <AntigravityModelNotice selection={selection} onSettings={() => onOpenSettings('antigravity')} />
+                {dragActive ? (
+                  <div className="home-attachment-drop" role="status">
+                    <Paperclip size={22} />
+                    <strong>松开即可添加到游戏需求</strong>
+                    <span>支持图片、PDF、文本、音频和 GLB</span>
+                  </div>
+                ) : null}
+              </div>
+            </section>
           )}
-        </section>
+        </div>
       </div>
     </section>
   );
@@ -443,11 +460,4 @@ function formatFileSize(size: number): string {
   if (size < 1024) return `${size} B`;
   if (size < 1024 * 1024) return `${Math.ceil(size / 1024)} KB`;
   return `${(size / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function accountDisplayName(runtime: RuntimeStatus): string {
-  const email = runtime.account?.email?.trim();
-  if (!email) return '创作者';
-  const local = email.split('@')[0]?.trim();
-  return local || '创作者';
 }

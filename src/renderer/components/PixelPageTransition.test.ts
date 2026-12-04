@@ -1,34 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  PIXEL_TRANSITION_COLUMNS,
-  PIXEL_TRANSITION_MAX_CELL_DELAY_MS,
-  PIXEL_TRANSITION_ROWS,
-  pixelTransitionCellDelay,
-} from './PixelPageTransition';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { PixelPageTransition } from './PixelPageTransition';
 import {
   NOOBI_TRANSITION_SCENE_COUNT,
   noobiTransitionSceneIndex,
 } from './noobiTransitionScenes';
 
-describe('pixel page transition wave', () => {
-  it('moves forward from the top-left toward the bottom-right', () => {
-    const last = PIXEL_TRANSITION_COLUMNS * PIXEL_TRANSITION_ROWS - 1;
-
-    expect(pixelTransitionCellDelay(0, 'forward')).toBe(0);
-    expect(pixelTransitionCellDelay(last, 'forward')).toBe(
-      PIXEL_TRANSITION_MAX_CELL_DELAY_MS,
-    );
-  });
-
-  it('mirrors its delay field for backward navigation', () => {
-    const count = PIXEL_TRANSITION_COLUMNS * PIXEL_TRANSITION_ROWS;
-
-    for (let index = 0; index < count; index += 1) {
-      expect(pixelTransitionCellDelay(index, 'forward')).toBe(
-        pixelTransitionCellDelay(count - index - 1, 'backward'),
-      );
-    }
+describe('workspace transition', () => {
+  it.each(['covering', 'revealing'] as const)('exposes the %s phase to the fade animation', (phase) => {
+    const markup = renderToStaticMarkup(createElement(PixelPageTransition, {
+      phase, runId: 3, direction: 'forward', onComplete: () => {},
+    }));
+    expect(markup).toContain('data-run-id="3"');
+    expect(markup).toContain(`data-phase="${phase}"`);
+    expect(markup).toContain('aria-hidden="true"');
   });
 });
 

@@ -28,6 +28,7 @@ import type {
   FileNode,
   FileReadResult,
   GameEngine,
+  GameProvider,
   NoobiCrewMember,
   NoobiPackId,
   PipelineStage,
@@ -38,6 +39,7 @@ import type {
 } from '../shared/contracts.js';
 import {
   DEFAULT_GAME_ENGINE,
+  gameProviderOrDefault,
   DEFAULT_NOOBI_CREW,
   DEFAULT_NOOBI_PACK_ID,
   DEFAULT_NOOBI_SCENE_ID,
@@ -192,6 +194,7 @@ export class ProjectStore {
         noobiPackOverrideId: null,
         noobiCrewOverride: null,
         model: normalized.model,
+        provider: normalized.provider,
         threadId: null,
         toolsetVersion: 0,
         activeTurnId: null,
@@ -274,7 +277,7 @@ export class ProjectStore {
       if (index < 0) throw new Error(`Unknown project: ${id}`);
       const root = await resolveExistingProjectDirectory(projectDirectory, id);
       const duplicate = state.projects.find((project) => project.id !== id && project.root === root);
-      if (duplicate) throw new Error('这个文件夹已经绑定到另一个 NooBi 游戏。');
+      if (duplicate) throw new Error('这个文件夹已经绑定到另一个 Robi AI 游戏。');
       const next: ProjectRecord = {
         ...state.projects[index]!,
         root,
@@ -578,6 +581,7 @@ function compareProjects(left: ProjectRecord, right: ProjectRecord): number {
 }
 
 function validateCreateProjectInput(input: ProjectStoreCreateInput): {
+  provider: GameProvider;
   name: string;
   idea: string;
   parentDirectory: string | null;
@@ -612,6 +616,7 @@ function validateCreateProjectInput(input: ProjectStoreCreateInput): {
     projectDirectory: hasProjectDirectory ? resolve(input.projectDirectory!) : null,
     model: input.model?.trim() || null,
     engine: input.engine ?? DEFAULT_GAME_ENGINE,
+    provider: gameProviderOrDefault(input.provider),
   };
 }
 
@@ -629,6 +634,7 @@ function applyProjectPatch(current: ProjectRecord, patch: ProjectPatch): Project
     'noobiPackOverrideId',
     'noobiCrewOverride',
     'model',
+    'provider',
     'threadId',
     'toolsetVersion',
     'activeTurnId',
@@ -639,6 +645,7 @@ function applyProjectPatch(current: ProjectRecord, patch: ProjectPatch): Project
     if (!allowed.has(key)) throw new Error(`Project field cannot be updated: ${key}`);
   }
   const next: ProjectRecord = { ...current, updatedAt: new Date().toISOString() };
+  if (patch.provider !== undefined) next.provider = gameProviderOrDefault(patch.provider);
   if (patch.name !== undefined) next.name = validatedText(patch.name, 'Project name', MAX_PROJECT_NAME_LENGTH);
   if (patch.pinned !== undefined) {
     if (typeof patch.pinned !== 'boolean') throw new Error('Project pinned must be a boolean');
@@ -777,6 +784,7 @@ function validateProjectRecord(value: unknown): ProjectRecord {
       ? null
       : validatedNoobiCrewOverride(value.noobiCrewOverride, id),
     model: nullableString(value.model, `Project ${id} model`),
+    provider: gameProviderOrDefault(value.provider),
     threadId: nullableString(value.threadId, `Project ${id} thread id`),
     toolsetVersion: value.toolsetVersion === undefined
       ? 0
@@ -971,18 +979,18 @@ export async function resolveExistingProjectDirectory(
     metadataInfo = await lstat(metadataPath);
   } catch (error) {
     if (isNodeError(error, 'ENOENT')) {
-      throw new Error('所选文件夹不是 NooBi 游戏文件夹：缺少 .noobi/project.json。');
+      throw new Error('所选文件夹缺少 Robi AI 项目标记 .noobi/project.json。');
     }
     throw error;
   }
   if (metadataInfo.isSymbolicLink() || !metadataInfo.isFile() || metadataInfo.size > MAX_FILE_BYTES) {
-    throw new Error('所选文件夹的 NooBi 项目标记无效。');
+    throw new Error('所选文件夹的 Robi AI 项目标记无效。');
   }
   let metadata: unknown;
   try {
     metadata = JSON.parse(await readFile(metadataPath, 'utf8'));
   } catch {
-    throw new Error('所选文件夹的 NooBi 项目标记无法读取。');
+    throw new Error('所选文件夹的 Robi AI 项目标记无法读取。');
   }
   if (!metadata || typeof metadata !== 'object' || (metadata as { id?: unknown }).id !== validatedId(projectId)) {
     throw new Error('所选文件夹不属于当前游戏，请选择改名前的同一个游戏文件夹。');

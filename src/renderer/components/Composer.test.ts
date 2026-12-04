@@ -77,4 +77,36 @@ describe('Composer', () => {
     expect(markup).toContain('aria-label="继续制作"');
     expect(markup).not.toContain('aria-label="发送制作要求"');
   });
+
+  it('lets idle projects select a listed Codex model and effort while production is blocked', () => {
+    const markup = renderToStaticMarkup(createElement(Composer, {
+      project: { ...project, status: 'draft', threadId: null }, models, settings,
+      imageGenerationAvailable: false, codexDisabled: true, onRun: vi.fn(), onStop: vi.fn(),
+    }));
+    expect(markup).toMatch(/<select aria-label="模型">/u);
+    expect(markup).toMatch(/<select aria-label="推理强度">/u);
+    expect(markup).toMatch(/<button[^>]+aria-label="发送制作要求"[^>]*disabled/u);
+  });
+
+  it('keeps a saved Antigravity project separate from Codex while loading its own catalog', () => {
+    const markup = renderToStaticMarkup(createElement(Composer, {
+      project: { ...project, provider: 'antigravity', model: 'gemini-example', status: 'completed', threadId: null },
+      models, settings, codexDisabled: true, imageGenerationAvailable: false,
+      onRun: vi.fn(), onStop: vi.fn(),
+    }));
+    expect(markup).toContain('value="antigravity" selected');
+    expect(markup).toContain('正在读取 Antigravity 模型');
+    expect(markup).toContain('aria-label="继续制作"');
+    expect(markup).not.toContain(models[0].displayName);
+    expect(markup).not.toContain('图片生成受阻');
+  });
+
+  it('preserves Codex for existing Godot projects and explains the alternate engine limit', () => {
+    const markup = renderToStaticMarkup(createElement(Composer, {
+      project: { ...project, engine: 'godot', status: 'draft' }, models, settings,
+      imageGenerationAvailable: true, onRun: vi.fn(), onStop: vi.fn(),
+    }));
+    expect(markup).toContain('value="codex" selected');
+    expect(markup).toMatch(/<option[^>]*disabled[^>]*>Antigravity（仅 Web）/u);
+  });
 });

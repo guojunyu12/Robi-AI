@@ -1165,6 +1165,7 @@ a {
 .composer-controls {
   display: flex;
   min-width: 0;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 5px;
@@ -1185,7 +1186,7 @@ a {
   font: 9px/1 var(--mono);
 }
 
-.composer-controls label:nth-child(2) select {
+.composer-controls .effort-control select {
   max-width: 92px;
 }
 
@@ -3160,6 +3161,7 @@ a {
 @media (min-width: 700px) {
   .settings-modal .settings-nav {
     width: 216px;
+    overflow-y: auto;
     border-right-color: var(--studio-border);
     padding: 12px;
   }
@@ -6499,30 +6501,6 @@ a {
   background: var(--studio-bg);
 }
 
-.app-shell.view-home {
-  background-color: #e8f3ff;
-  background-image:
-    linear-gradient(180deg, rgba(247, 251, 255, 0.03) 0%, rgba(247, 251, 255, 0.12) 42%, rgba(249, 251, 255, 0.58) 100%),
-    radial-gradient(ellipse at 50% 38%, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.04) 58%, transparent 78%),
-    url('../../docs/images/noobi-snow-mountain-hero.png');
-  background-position: center, center, center 46%;
-  background-repeat: no-repeat;
-  background-size: cover, cover, cover;
-  image-rendering: pixelated;
-}
-
-:root[data-theme='dark'] .app-shell.view-home {
-  background-color: #15213a;
-  background-image:
-    linear-gradient(180deg, rgba(12, 20, 38, 0.38), rgba(12, 18, 32, 0.76)),
-    radial-gradient(ellipse at 50% 38%, rgba(31, 45, 72, 0.06), rgba(12, 18, 32, 0.58) 78%),
-    url('../../docs/images/noobi-snow-mountain-hero.png');
-}
-
-.view-home .workspace {
-  background: transparent;
-}
-
 .project-rail {
   border-right-color: var(--studio-border);
   background: color-mix(in srgb, var(--studio-surface) 96%, transparent);
@@ -7046,6 +7024,33 @@ a {
 .home-attachment-actions {
   display: inline-flex;
   gap: 5px;
+}
+
+.home-prompt-controls .game-provider-picker select {
+  min-height: 44px;
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  background-color: var(--glass-control);
+  color: var(--studio-text);
+  padding-left: 10px;
+  font-size: 11px;
+}
+
+.provider-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 12px;
+  color: var(--studio-muted);
+  font-size: 11px;
+}
+
+.provider-notice button {
+  min-height: 28px;
+  background: transparent;
+  color: var(--studio-accent);
+  text-decoration: underline;
 }
 
 .home-attachment-actions button,
@@ -10256,101 +10261,15 @@ a {
 
 .launch-transition {
   position: fixed;
-  z-index: 220;
   inset: 0;
+  z-index: 11000;
   display: grid;
-  align-content: center;
-  justify-items: center;
-  overflow: hidden;
-  background: #fbfcfa;
-  color: #20251f;
-  opacity: 1;
-  transition: opacity 420ms cubic-bezier(0.2, 0.75, 0.2, 1);
+  place-content: center;
+  background: var(--studio-bg);
+  color: var(--studio-text);
 }
-
-.launch-transition.is-leaving {
-  pointer-events: none;
-  opacity: 0;
-}
-
-.launch-transition-copy {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  margin-bottom: 28px;
-  text-align: center;
-}
-
-.launch-transition-copy strong {
-  font-family: var(--pixel-cjk);
-  font-size: clamp(22px, 3vw, 38px);
-  letter-spacing: -0.03em;
-}
-
-.launch-transition-copy span {
-  color: #687067;
-  font-size: 12px;
-}
-
-.launch-transition-track {
-  position: relative;
-  width: min(560px, 76vw);
-  height: 116px;
-  overflow: hidden;
-  border-bottom: 3px solid #d7dcd4;
-}
-
-.launch-transition-track::after {
-  position: absolute;
-  right: 0;
-  bottom: -3px;
-  left: 0;
-  height: 3px;
-  background: linear-gradient(90deg, transparent, var(--studio-accent, #f19227), transparent);
-  content: '';
-  transform: scaleX(0.42);
-  transform-origin: center;
-}
-
-.launch-transition-runner {
-  position: absolute;
-  bottom: 3px;
-  left: 0;
-  display: block;
-  width: 96px;
-  height: 96px;
-  transform: translateX(-110px);
-  will-change: transform;
-}
-
-.launch-transition-runner img {
-  position: absolute;
-  inset: 0;
-  width: 96px;
-  height: 96px;
-  object-fit: contain;
-  image-rendering: pixelated;
-}
-
-.launch-transition-runner img:last-child {
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .launch-transition-runner {
-    animation: launch-duck-run 1.55s cubic-bezier(0.35, 0, 0.3, 1) infinite;
-  }
-
-  .launch-transition-runner img:last-child {
-    animation: launch-duck-step 220ms steps(1, end) infinite;
-  }
-}
-
-/* --------------------------------------------------------------------------
-   Pixel page transition — a direction-aware 8-bit curtain between Home and
-   the production workbench. The opaque midpoint hides the layout-mode swap.
-   -------------------------------------------------------------------------- */
-
+.launch-transition strong { font: 590 18px/1.5 var(--sans); }
+.launch-transition.is-leaving { opacity: 0; transition: opacity 120ms ease-out; }
 .app-shell.is-page-transitioning {
   cursor: progress;
 }
@@ -10359,277 +10278,29 @@ a {
   pointer-events: none;
 }
 
-.app-shell.is-page-transitioning.phase-covering > .project-rail,
-.app-shell.is-page-transitioning.phase-covering > .workspace {
-  animation: pixel-page-exit var(--pixel-phase-duration, 420ms) steps(6, end) both;
-}
-
-.app-shell.is-page-transitioning.phase-covering.direction-backward > .project-rail,
-.app-shell.is-page-transitioning.phase-covering.direction-backward > .workspace {
-  animation-name: pixel-page-exit-backward;
-}
-
-.app-shell.is-page-transitioning.phase-revealing > .project-rail,
-.app-shell.is-page-transitioning.phase-revealing > .workspace {
-  animation: pixel-page-enter var(--pixel-phase-duration, 420ms) steps(6, end) both;
-}
-
-.app-shell.is-page-transitioning.phase-revealing.direction-backward > .project-rail,
-.app-shell.is-page-transitioning.phase-revealing.direction-backward > .workspace {
-  animation-name: pixel-page-enter-backward;
-}
-
 .pixel-page-transition {
-  --pixel-phase-duration: 420ms;
   position: fixed;
   z-index: 12000;
   inset: 0;
-  display: grid;
-  overflow: hidden;
-  place-items: center;
+  background: var(--studio-bg);
   pointer-events: all;
-  isolation: isolate;
-  image-rendering: pixelated;
 }
-
 .pixel-page-transition.phase-covering {
-  animation: pixel-transition-clock-cover var(--pixel-phase-duration) linear both;
+  animation: pixel-transition-clock-cover var(--pixel-phase-duration) ease-out both;
 }
-
 .pixel-page-transition.phase-revealing {
-  animation: pixel-transition-clock-reveal var(--pixel-phase-duration) linear both;
+  animation: pixel-transition-clock-reveal var(--pixel-phase-duration) ease-in both;
 }
-
-.pixel-transition-grid {
-  position: absolute;
-  z-index: 0;
-  inset: -1px;
-  display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
-  grid-template-rows: repeat(7, minmax(0, 1fr));
-}
-
-.pixel-transition-grid > i {
-  display: block;
-  min-width: 0;
-  min-height: 0;
-  background: var(--pixel-ui-ink);
-  box-shadow: 0 0 0 1.5px var(--pixel-ui-ink);
-  transform-origin: left center;
-}
-
-.pixel-transition-grid > i:nth-child(4n + 2) {
-  background: color-mix(in srgb, var(--pixel-ui-ink) 92%, var(--pixel-ui-deep));
-}
-
-.pixel-transition-grid > i:nth-child(4n + 3) {
-  background: color-mix(in srgb, var(--pixel-ui-ink) 94%, var(--pixel-ui-teal));
-}
-
-.pixel-page-transition.direction-backward .pixel-transition-grid > i {
-  transform-origin: right center;
-}
-
-.pixel-page-transition.phase-covering .pixel-transition-grid > i {
-  animation: pixel-curtain-cover 86ms steps(2, end) var(--pixel-cell-delay) both;
-}
-
-.pixel-page-transition.phase-revealing .pixel-transition-grid > i {
-  animation: pixel-curtain-reveal 70ms steps(2, end) var(--pixel-cell-delay) both;
-}
-
-.pixel-transition-scene {
-  --scene-start: -78px;
-  position: relative;
-  z-index: 2;
-  width: min(480px, calc(100vw - 56px), 110vmin);
-  aspect-ratio: 4 / 3;
-  overflow: visible;
-  background: transparent;
-  image-rendering: pixelated;
-}
-
-.pixel-transition-scene > img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  filter: drop-shadow(9px 11px 0 color-mix(in srgb, var(--pixel-ui-deep) 68%, transparent));
-  image-rendering: pixelated;
-  user-select: none;
-}
-
-.pixel-page-transition.direction-backward .pixel-transition-scene {
-  --scene-start: 78px;
-}
-
-.pixel-page-transition.phase-covering .pixel-transition-scene {
-  animation: pixel-game-scene-enter var(--pixel-phase-duration) steps(8, end) both;
-}
-
-.pixel-page-transition.phase-revealing .pixel-transition-scene {
-  animation: pixel-game-scene-exit var(--pixel-phase-duration) steps(8, end) both;
-}
-
 @keyframes pixel-transition-clock-cover {
-  from { opacity: 0.999; }
+  from { opacity: 0; }
   to { opacity: 1; }
 }
-
 @keyframes pixel-transition-clock-reveal {
-  from { opacity: 0.999; }
-  to { opacity: 1; }
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
-@keyframes pixel-curtain-cover {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
-
-@keyframes pixel-curtain-reveal {
-  from { transform: scaleX(1); }
-  to { transform: scaleX(0); }
-}
-
-@keyframes pixel-game-scene-enter {
-  from {
-    opacity: 0;
-    clip-path: inset(9% 12% 9% 12%);
-    transform: translate(var(--scene-start), 10px) scale(0.9);
-  }
-  22% { opacity: 0; }
-  42% { opacity: 1; }
-  to {
-    opacity: 1;
-    clip-path: inset(0);
-    transform: translate(0, 0) scale(1);
-  }
-}
-
-@keyframes pixel-game-scene-exit {
-  from { opacity: 1; clip-path: inset(0); transform: translate(0, 0) scale(1); }
-  18% { opacity: 1; clip-path: inset(0); transform: translate(0, -4px) scale(1.01); }
-  78% { opacity: 0; clip-path: inset(10% 8% 10% 8%); transform: translate(0, -10px) scale(1.035); }
-  to { opacity: 0; clip-path: inset(10% 8% 10% 8%); transform: translate(0, -10px) scale(1.035); }
-}
-
-@keyframes pixel-page-exit {
-  from { opacity: 1; transform: translateX(0); }
-  to { opacity: 0.62; transform: translateX(-16px); }
-}
-
-@keyframes pixel-page-exit-backward {
-  from { opacity: 1; transform: translateX(0); }
-  to { opacity: 0.62; transform: translateX(16px); }
-}
-
-@keyframes pixel-page-enter {
-  from { opacity: 0.62; transform: translateX(16px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-@keyframes pixel-page-enter-backward {
-  from { opacity: 0.62; transform: translateX(-16px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-/* The workbench keeps long-form production copy readable while its identity,
-   navigation and control chrome use the same hard-edged pixel language. */
-.view-workbench .topbar,
-.view-workbench .agent-pane-heading,
-.view-workbench .pipeline.is-compact,
-.view-workbench .inspector-tabs {
-  border-color: color-mix(in srgb, var(--studio-text) 22%, var(--studio-border));
-}
-
-.view-workbench .topbar {
-  border-bottom-width: 2px;
-  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--studio-accent) 18%, transparent);
-}
-
-.view-workbench .topbar-project strong,
-.view-workbench .agent-pane-heading strong,
-.view-workbench .pipeline.is-compact li strong,
-.view-workbench .inspector-tabs button {
-  font-family: var(--pixel-cjk);
-  font-synthesis: none;
-  -webkit-font-smoothing: none;
-}
-
-.view-workbench .topbar-project strong {
-  font-size: 14px;
-  letter-spacing: 0.015em;
-}
-
-.view-workbench .runtime-status,
-.view-workbench .engine-chip,
-.view-workbench .status-chip,
-.view-workbench .inspector-tabs button {
-  border-radius: 2px;
-  font-family: var(--pixel-cjk);
-  font-size: 9px;
-  font-synthesis: none;
-}
-
-.view-workbench .agent-pane-heading {
-  border-bottom-width: 2px;
-}
-
-.view-workbench .agent-pane-heading strong {
-  font-size: 14px;
-}
-
-.view-workbench .project-rail.mode-workbench,
-.view-workbench .production-center,
-.view-workbench .studio-canvas > .inspector {
-  border-color: color-mix(in srgb, var(--studio-text) 20%, var(--studio-border));
-}
-
-.view-workbench .compact-project-list button,
-.view-workbench .icon-button,
-.view-workbench .composer-body,
-.view-workbench .run-button,
-.view-workbench .stop-button {
-  border-radius: 3px;
-}
-
-.view-workbench .compact-project-list button.is-active,
-.view-workbench .run-button:not(:disabled) {
-  box-shadow: 3px 3px 0 color-mix(in srgb, var(--studio-text) 24%, transparent);
-  transform: translate(-1px, -1px);
-}
-
-.workspace:focus {
-  outline: none;
-}
-
-@media (max-width: 620px) {
-  .pixel-transition-grid {
-    grid-template-columns: repeat(10, minmax(0, 1fr));
-  }
-
-  .pixel-transition-scene {
-    width: min(348px, calc(100vw - 28px), 110vmin);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .launch-transition-runner {
-    left: 50%;
-    transform: translateX(-50%);
-  }
-}
-
-@keyframes launch-duck-run {
-  0% { transform: translateX(-110px) translateY(0); }
-  48% { transform: translateX(min(270px, 35vw)) translateY(-3px); }
-  100% { transform: translateX(min(560px, 76vw)) translateY(0); }
-}
-
-@keyframes launch-duck-step {
-  0%, 49% { opacity: 0; }
-  50%, 100% { opacity: 1; }
-}
+.workspace:focus { outline: none; }
 
 /* Home rail collapse and brand alignment */
 

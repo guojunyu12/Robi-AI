@@ -1,23 +1,28 @@
 import { ArrowUp, Play, Square, WandSparkles } from 'lucide-react';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import type {
   AppSettings,
+  GameProvider,
   ModelOption,
   ProjectRecord,
 } from '../../shared/contracts';
 import { AssetRequirement } from './AssetRequirement';
+import { AntigravityModelNotice, GameProviderPicker, useGameModels } from './GameProviderPicker';
 
 interface ComposerProps {
   project: ProjectRecord;
   models: readonly ModelOption[];
   settings: AppSettings;
   imageGenerationAvailable: boolean;
-  disabled?: boolean;
+  codexDisabled?: boolean;
+  settingsOpen?: boolean;
+  onAntigravitySettings?: () => void;
   onRun: (
     prompt: string,
     model: string | null,
     effort: string | null,
+    provider: GameProvider,
   ) => Promise<void>;
   onStop: () => Promise<void>;
 }
@@ -29,6 +34,7 @@ interface QueuedRun {
   prompt: string;
   model: string | null;
   effort: string | null;
+  provider: GameProvider;
 }
 
 export function composerActionMode(
@@ -46,23 +52,22 @@ export function Composer({
   models,
   settings,
   imageGenerationAvailable,
-  disabled = false,
+  codexDisabled = false,
+  settingsOpen = false,
+  onAntigravitySettings,
   onRun,
   onStop,
 }: ComposerProps) {
   const [prompt, setPrompt] = useState('');
-  const [model, setModel] = useState(
-    project.model ?? settings.defaultModel ?? models.find((item) => item.isDefault)?.model ?? '',
-  );
-  const activeModel = useMemo(
-    () => models.find((item) => item.model === model) ?? models[0] ?? null,
-    [model, models],
-  );
-  const [effort, setEffort] = useState(settings.defaultEffort);
+  const selection = useGameModels(models, settings, settingsOpen, project);
+  const { provider, activeModel, effort } = selection;
+  const runBlocked = provider === 'codex' ? codexDisabled : !activeModel || selection.unsupported;
   const [queuedRun, setQueuedRun] = useState<QueuedRun | null>(null);
   const queuedRunRef = useRef(false);
   const running = project.status === 'running';
-  const resumable = Boolean(project.threadId) || project.status === 'stopped';
+  const threadId = provider === (project.provider ?? 'codex') ? project.threadId : null;
+  const resumable = Boolean(threadId) || project.status === 'stopped'
+    || (provider === 'antigravity' && project.status !== 'draft');
   const actionMode = composerActionMode(running, prompt, resumable);
 
   useEffect(() => {
@@ -72,37 +77,14 @@ export function Composer({
   }, [project.id]);
 
   useEffect(() => {
-    setModel(
-      project.model ??
-        settings.defaultModel ??
-        models.find((item) => item.isDefault)?.model ??
-        models[0]?.model ??
-        '',
-    );
-    setEffort(settings.defaultEffort);
-  }, [
-    project.model,
-    settings.defaultEffort,
-    settings.defaultModel,
-    models,
-  ]);
-
-  useEffect(() => {
-    if (!activeModel) return;
-    if (!activeModel.efforts.includes(effort)) {
-      setEffort(activeModel.defaultEffort);
-    }
-  }, [activeModel, effort]);
-
-  useEffect(() => {
-    if (running || disabled || !queuedRun || queuedRunRef.current) return;
+    if (running || runBlocked || !queuedRun || queuedRunRef.current) return;
     if (queuedRun.projectId !== project.id) {
       setQueuedRun(null);
       return;
     }
     const nextRun = queuedRun;
     queuedRunRef.current = true;
-    void onRun(nextRun.prompt, nextRun.model, nextRun.effort)
+    void onRun(nextRun.prompt, nextRun.model, nextRun.effort, nextRun.provider)
       .then(() => {
         setQueuedRun((current) => (current === nextRun ? null : current));
       })
@@ -113,10 +95,10 @@ export function Composer({
       .finally(() => {
         queuedRunRef.current = false;
       });
-  }, [disabled, onRun, project.id, queuedRun, running]);
+  }, [runBlocked, onRun, project.id, queuedRun, running]);
 
   async function submit() {
-    if (disabled || models.length === 0) return;
+    if (runBlocked || !activeModel) return;
     if (running) {
       const nextPrompt = prompt.trim();
       if (!nextPrompt) return;
@@ -127,14 +109,19 @@ export function Composer({
           : nextPrompt,
         model: activeModel?.model ?? null,
         effort: effort || null,
+        provider,
       }));
       setPrompt('');
       return;
     }
     const nextPrompt = prompt.trim()
       || (project.status === 'draft' ? project.idea : '继续完成并验证当前游戏。');
-    await onRun(nextPrompt, activeModel?.model ?? null, effort || null);
-    setPrompt('');
+    try {
+      await onRun(nextPrompt, activeModel.model, effort || null, provider);
+      setPrompt('');
+    } catch {
+      // The application shows the host error. Keep the prompt available for a retry.
+    }
   }
 
   return (
@@ -148,22 +135,20 @@ export function Composer({
             <WandSparkles size={13} />
             {resumable ? '继续制作' : '开始制作'}
           </span>
-          <span title={project.threadId ?? undefined}>
+          <span title={threadId ?? undefined}>
             {running
               ? (queuedRun ? '下一条要求已排队' : '正在制作，可先输入下一条要求')
-              : (project.threadId
-                  ? `THREAD ${project.threadId.slice(0, 8).toUpperCase()}`
-                  : 'NEW THREAD')}
+              : '⌘ / Ctrl + Enter 发送'}
           </span>
         </div>
         <textarea
           value={prompt}
           rows={2}
-          disabled={disabled}
+          disabled={runBlocked}
           aria-label="给 Agent 的制作指令"
           placeholder={
             resumable
-              ? '例如：降低敌人速度，补充受击反馈，然后重新构建验证…'
+              ? '想改哪里？例如，让敌人移动得慢一点…'
               : '描述你希望制作的游戏，或直接使用项目创意启动…'
           }
           onChange={(event) => {
@@ -173,39 +158,46 @@ export function Composer({
             if (
               (event.metaKey || event.ctrlKey) &&
               event.key === 'Enter' &&
-              !disabled
+              !runBlocked
             ) {
               event.preventDefault();
               void submit();
             }
           }}
         />
+        <AntigravityModelNotice selection={selection} onSettings={onAntigravitySettings} />
         <div className="composer-toolbar">
-          <AssetRequirement variant="chip" imageGenerationAvailable={imageGenerationAvailable} />
+          {provider === 'codex' ? <AssetRequirement variant="chip" imageGenerationAvailable={imageGenerationAvailable} /> : null}
           <div className="composer-controls">
+            <GameProviderPicker
+              value={provider}
+              onChange={selection.setProvider}
+              disabled={running || Boolean(queuedRun)}
+              godotProject={project.engine === 'godot'}
+            />
             <label title={activeModel?.description ?? '模型'}>
               <span className="sr-only">模型</span>
               <select
                 aria-label="模型"
                 value={activeModel?.model ?? ''}
-                disabled={running || disabled || models.length === 0}
-                onChange={(event) => setModel(event.target.value)}
+                disabled={running || selection.models.length === 0}
+                onChange={(event) => selection.setModel(event.target.value)}
               >
-                {models.length === 0 ? <option value="">暂无可用模型</option> : null}
-                {models.map((item) => (
+                {selection.models.length === 0 ? <option value="">暂无可用模型</option> : null}
+                {selection.models.map((item) => (
                   <option value={item.model} key={item.id}>
                     {item.displayName}
                   </option>
                 ))}
               </select>
             </label>
-            <label>
+            {(provider === 'codex' || Boolean(activeModel?.efforts.length)) && <label className="effort-control">
               <span className="sr-only">推理强度</span>
               <select
                 aria-label="推理强度"
                 value={effort}
-                disabled={running || disabled || !activeModel}
-                onChange={(event) => setEffort(event.target.value)}
+                disabled={running || !activeModel?.efforts.length}
+                onChange={(event) => selection.setEffort(event.target.value)}
               >
                 {(activeModel?.efforts ?? [settings.defaultEffort]).map((item) => (
                   <option value={item} key={item}>
@@ -213,7 +205,7 @@ export function Composer({
                   </option>
                 ))}
               </select>
-            </label>
+            </label>}
             {actionMode === 'stop' ? (
               <button
                 className="composer-action is-stop"
@@ -236,7 +228,7 @@ export function Composer({
                 type="button"
                 aria-label="继续制作"
                 title="继续制作"
-                disabled={disabled || models.length === 0}
+                disabled={runBlocked || !activeModel}
                 onClick={() => void submit()}
               >
                 <Play size={13} fill="currentColor" />
@@ -247,7 +239,7 @@ export function Composer({
                 type="button"
                 aria-label="发送制作要求"
                 title="发送制作要求（⌘/Ctrl + Enter）"
-                disabled={disabled || models.length === 0}
+                disabled={runBlocked || !activeModel}
                 onClick={() => void submit()}
               >
                 <ArrowUp size={17} strokeWidth={2.4} />

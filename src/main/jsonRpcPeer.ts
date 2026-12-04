@@ -43,15 +43,17 @@ export class JsonRpcRequestError extends Error {
 export class JsonRpcPeer extends EventEmitter {
   readonly #input: Readable;
   readonly #output: Writable;
+  readonly #version?: '2.0';
   readonly #pending = new Map<JsonRpcId, PendingRequest>();
   #reader: Interface | null = null;
   #nextId = 1;
   #closed = false;
 
-  constructor(input: Readable, output: Writable) {
+  constructor(input: Readable, output: Writable, version?: '2.0') {
     super();
     this.#input = input;
     this.#output = output;
+    this.#version = version;
   }
 
   start(): void {
@@ -117,7 +119,7 @@ export class JsonRpcPeer extends EventEmitter {
 
   #write(message: Record<string, unknown>): void {
     if (this.#closed) throw new Error('Codex protocol peer is closed');
-    const line = `${JSON.stringify(message)}\n`;
+    const line = `${JSON.stringify(this.#version ? { jsonrpc: this.#version, ...message } : message)}\n`;
     if (Buffer.byteLength(line, 'utf8') > MAX_OUTBOUND_PROTOCOL_LINE_BYTES) {
       throw new Error('Codex protocol message exceeds the 16 MiB safety limit');
     }

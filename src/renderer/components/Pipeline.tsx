@@ -15,7 +15,7 @@ import {
   type PipelineStage,
   type ProjectStatus,
 } from '../../shared/contracts';
-import { stageProgress } from '../ui';
+import { PROJECT_STATUS_LABELS, stageProgress } from '../ui';
 
 interface PipelineProps {
   stage: PipelineStage;
@@ -40,9 +40,10 @@ export function Pipeline({ stage, status, compact = false }: PipelineProps) {
 
   useEffect(() => {
     const active = listRef.current?.querySelector<HTMLElement>(`[data-stage="${stage}"]`);
-    active?.scrollIntoView({
-      block: 'nearest',
-      inline: 'center',
+    const list = listRef.current;
+    if (!list || !active || list.scrollWidth <= list.clientWidth) return;
+    list.scrollTo({
+      left: active.offsetLeft - list.offsetLeft - (list.clientWidth - active.offsetWidth) / 2,
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
     });
   }, [stage]);
@@ -51,11 +52,10 @@ export function Pipeline({ stage, status, compact = false }: PipelineProps) {
     <section className={`pipeline${compact ? ' is-compact' : ''}`} aria-label="游戏制作流程">
       <header className="section-heading pipeline-heading">
         <div>
-          <span>PRODUCTION PIPELINE</span>
           <strong>制作进度</strong>
         </div>
         <span className={`pipeline-live status-${status}`}>
-          {status === 'running' ? 'LIVE' : status.toUpperCase()}
+          {PROJECT_STATUS_LABELS[status]}
         </span>
       </header>
       <ol ref={listRef}>
@@ -76,7 +76,6 @@ export function Pipeline({ stage, status, compact = false }: PipelineProps) {
               <Icon size={15} />
               <span>
                 <strong>{item.label}</strong>
-                <small>{item.short}</small>
               </span>
             </li>
           );

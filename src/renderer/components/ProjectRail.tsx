@@ -1,6 +1,6 @@
 import {
   FolderKanban,
-  Gauge,
+  CircleUserRound,
   Home,
   MoreHorizontal,
   PanelLeftClose,
@@ -16,6 +16,7 @@ import React, { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent 
 import { createPortal } from 'react-dom';
 
 import type { ProjectRecord, RuntimeStatus } from '../../shared/contracts';
+import brandMark from '../assets/robi-mark.png';
 import { ProjectIconImage } from './ProjectIcon';
 import type { SettingsSection } from './SettingsModal';
 import {
@@ -145,14 +146,15 @@ export function ProjectRail({
                 aria-expanded={open}
                 onClick={onOpen}
               >
+                <img className="brand-monogram" src={brandMark} alt="" />
                 <PanelLeftOpen className="brand-toggle-icon" size={19} aria-hidden="true" />
               </button>
             ) : (
-              <div className="brand is-static" aria-label="Noobi.ai">
-                <span className="brand-monogram" aria-hidden="true">N</span>
+              <div className="brand is-static" aria-label="Robi AI">
+                <img className="brand-monogram" src={brandMark} alt="" />
                 <span className="brand-copy">
-                  <strong>Noobi.ai</strong>
-                  <small>AI GAME STUDIO</small>
+                  <strong>Robi AI</strong>
+                  <small>游戏创作室</small>
                 </span>
               </div>
             )
@@ -164,10 +166,10 @@ export function ProjectRail({
               title={collapsed ? '展开首页侧栏' : '返回首页'}
               onClick={collapsed ? onToggleCollapse : onHome}
             >
-              {collapsed ? <span className="brand-monogram" aria-hidden="true">N</span> : null}
+              <img className="brand-monogram" src={brandMark} alt="" />
               <span className="brand-copy">
-                <strong>Noobi.ai</strong>
-                <small>AI GAME STUDIO</small>
+                <strong>Robi AI</strong>
+                <small>游戏创作室</small>
               </span>
             </button>
           )}
@@ -193,7 +195,7 @@ export function ProjectRail({
           </button>
         </div>
 
-        <nav className="rail-primary-navigation" aria-label="Noobi 导航">
+        <nav className="rail-primary-navigation" aria-label="Robi AI 导航">
           <button className={variant === 'dashboard' ? 'is-active' : ''} type="button" onClick={onHome}>
             <Home size={17} />
             <span>首页</span>
@@ -201,8 +203,8 @@ export function ProjectRail({
         </nav>
 
         <div className="rail-section-heading">
-          <span>MY GAMES</span>
-          <strong>{String(projects.length).padStart(2, '0')}</strong>
+          <span>我的游戏</span>
+          <strong>{projects.length}</strong>
         </div>
 
         <nav className="project-list" aria-label="游戏项目">
@@ -216,11 +218,13 @@ export function ProjectRail({
                 <button
                   type="button"
                   className={`project-item ${project.id === selectedId ? 'is-active' : ''}`}
+                  title={`${project.name} · ${formatRelative(project.updatedAt)}更新`}
                   onClick={() => onSelect(project)}
                 >
+                  <ProjectIconImage project={project} className="rail-project-icon" />
                   <span className="project-item-copy">
                     <strong>{project.name}</strong>
-                    <small>{project.engine === 'godot' ? 'GODOT 4' : 'WEB'} · {PROJECT_STATUS_LABELS[project.status]}</small>
+                    <small>{project.engine === 'godot' ? 'Godot 4' : '网页游戏'} · {PROJECT_STATUS_LABELS[project.status]}</small>
                   </span>
                   <span className="project-item-meta">
                     {project.pinned ? <Pin className="project-pin" size={11} aria-label="已置顶" /> : null}
@@ -248,12 +252,17 @@ export function ProjectRail({
             <div className="project-empty">
               <FolderKanban size={22} />
               <strong>还没有游戏项目</strong>
-              <span>从一句清晰的创意开始。</span>
+              <span>做好的游戏会出现在这里。</span>
             </div>
           )}
         </nav>
 
         <nav className="compact-project-list" aria-label="快速切换项目">
+          {variant === 'workbench' ? (
+            <button className="compact-home" type="button" title="返回首页" aria-label="返回首页" onClick={onHome}>
+              <Home size={18} />
+            </button>
+          ) : null}
           <button
             className="compact-create"
             type="button"
@@ -276,7 +285,7 @@ export function ProjectRail({
               {project.icon ? (
                 <ProjectIconImage project={project} className="project-icon-img" />
               ) : (
-                <span>{project.name.trim().slice(0, 1).toUpperCase() || 'N'}</span>
+                <span>{project.name.trim().slice(0, 1).toUpperCase() || 'R'}</span>
               )}
               <i className={`status-dot status-${project.status}`} />
             </button>
@@ -287,15 +296,15 @@ export function ProjectRail({
           <button
             type="button"
             className="runtime-mini"
-            title={runtimeLabel(runtime)}
-            onClick={() => onSettings(runtime.account ? 'environment' : 'account')}
+            title={`账户与服务 · ${runtimeLabel(runtime)}`}
+            aria-label="账户与服务"
+            onClick={() => onSettings('account')}
           >
-            <Gauge size={15} />
+            <CircleUserRound size={16} />
             <span>
-              <strong>{runtimeLabel(runtime)}</strong>
-              <small>{runtime.version ?? 'RUNTIME STATUS'}</small>
+              <strong>账户与服务</strong>
+              <small>Codex 和 Antigravity</small>
             </span>
-            <i className={`runtime-dot state-${runtime.state}`} />
           </button>
           <button className="rail-settings" type="button" title="设置" onClick={() => onSettings()}>
             <Settings size={15} />
